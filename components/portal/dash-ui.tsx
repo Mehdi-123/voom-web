@@ -5,6 +5,9 @@ import Image from "next/image";
 import { StarIcon } from "@/components/Icons";
 import { Spinner } from "./ui";
 
+/** What a clickable card does on hover: a large, soft shadow fades in slowly (the background never changes colour). */
+export const CARD_HOVER = "transition-shadow duration-700 ease-out hover:shadow-xl hover:shadow-black/[0.06]";
+
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -43,12 +46,33 @@ const STATUS_STYLE: Record<string, string> = {
   completed: "bg-go/15 text-go",
   approved: "bg-go/15 text-go",
   cancelled: "bg-fg/10 text-fg/60",
+  expired: "bg-fg/10 text-fg/60",
   no_show: "bg-[#ff5c3a]/15 text-danger",
   rejected: "bg-[#ff5c3a]/15 text-danger",
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
-  return <span className={`inline-block w-fit justify-self-start rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLE[status] ?? "bg-fg/10"}`}>{label}</span>;
+  return (
+    <span className={`inline-flex w-fit items-center gap-1.5 justify-self-start rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLE[status] ?? "bg-fg/10"}`}>
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+      {label}
+    </span>
+  );
+}
+
+/** A switch for a setting that applies at once. */
+export function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (on: boolean) => void; label: string; hint?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="group flex w-full items-center justify-between gap-4 text-start">
+      <span className="min-w-0">
+        <span className="block text-sm font-bold">{label}</span>
+        {hint ? <span className="mt-0.5 block text-xs text-fg/55">{hint}</span> : null}
+      </span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? "bg-go" : "bg-fg/20"}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "start-6" : "start-1"}`} />
+      </span>
+    </button>
+  );
 }
 
 export function Loading() {
@@ -62,6 +86,11 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Day and month in the reader's language, e.g. "12 nov." */
 export function shortDate(iso: string, locale: string): string {
   return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", { day: "numeric", month: "short" });
+}
+
+/** Weekday, day and month, e.g. "Mon 10 Nov". */
+export function longDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** "5 min ago", "2 days ago", in the reader's language. */

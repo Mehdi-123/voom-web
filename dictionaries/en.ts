@@ -67,6 +67,7 @@ const en: Dictionary = {
     minRental: "Minimum rental: {n} days",
     minRentalError: "This car is rented for at least {n} days.",
     duplicate: "You already sent a request for this car on these dates. Wait for the agency's answer, or choose other dates.",
+    pickupPassed: "Pickup is no longer possible for that day. Choose a later date.",
     day: "1 day",
     days: "{n} days",
     priceOne: "{price} × 1 day",

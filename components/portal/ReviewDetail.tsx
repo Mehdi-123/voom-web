@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { useAuth } from "./AuthProvider";
@@ -90,7 +90,7 @@ export default function ReviewDetail({ kind }: { kind: Kind }) {
 
   return (
     <>
-      <Link href={`/${lang}/dashboard/review?kind=${kind === "agency" ? "agencies" : "customers"}`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.title}</Link>
+      <BackLink label={dict.dash.common.back} href={`/${lang}/dashboard/review?kind=${kind === "agency" ? "agencies" : "customers"}`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.title}</BackLink>
       <PageHeader title={detail.title} subtitle={`${t.submitted} ${shortDate(detail.submitted, lang)}`} action={<StatusBadge status={detail.status} label={dict.dash.status[detail.status]} />} />
 
       {detail.reason ? <div className="mb-6"><Card><p className="text-xs font-bold uppercase tracking-wider text-fg/50">{t.reasonLabel}</p><p className="mt-1">{detail.reason}</p></Card></div> : null}
@@ -131,7 +131,7 @@ export default function ReviewDetail({ kind }: { kind: Kind }) {
               <Field label={t.reasonLabel}>
                 <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t.reasonPlaceholder} rows={3} className="w-full rounded-2xl border border-fg/15 bg-fg/5 p-4 text-fg outline-none placeholder:text-fg/35 focus:border-volt" />
               </Field>
-              <PrimaryButton type="button" loading={busy} disabled={!reason.trim()} onClick={() => decide("rejected")} className="!bg-[#ff5c3a]">{t.sendRejection}</PrimaryButton>
+              <PrimaryButton type="button" loading={busy} disabled={!reason.trim()} onClick={() => decide("rejected")} danger>{t.sendRejection}</PrimaryButton>
               <GhostButton type="button" onClick={() => setRejecting(false)} className="w-full">{dict.dash.common.cancel}</GhostButton>
             </Card>
           ) : (

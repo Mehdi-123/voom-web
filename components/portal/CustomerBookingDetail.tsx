@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
@@ -9,16 +9,17 @@ import { formatPrice } from "@/lib/i18n";
 import { StarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Card, Initial, Loading, PageHeader, Stars, StatusBadge, shortDate } from "./dash-ui";
+import { BookingProgress, Card, Initial, Loading, Stars, longDate } from "./dash-ui";
+import { BookingHero, PaymentCard } from "./BookingCards";
+import { expireOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
+import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
 import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
 
-type Booking = { id: string; car_id: string; agency_id: string; date_from: string; date_to: string; total_days: number; price_per_day: number; service_fee: number; total_price: number; status: string; created_at: string; cancelled_by: string | null };
+type Booking = { id: string; car_id: string; agency_id: string; date_from: string; date_to: string; total_days: number; price_per_day: number; service_fee: number; total_price: number; status: string; created_at: string; cancelled_by: string | null; cancellation_reason: string | null };
 type Car = { make: string; model: string; year: number; images: string[] | null };
 type Agency = { name: string; city: string; phone: string | null; address: string | null; logo_url: string | null; rating: number | null; review_count: number | null; is_verified: boolean | null };
 type Review = { id: string; rating: number; comment: string | null };
 
-// Stored as English text, like in the app; only the label on screen is translated
-const REASONS = ["Plans changed", "Found a better option", "Emergency", "Booked by mistake", "Other"];
 
 /** One of the renter's bookings: the agency, the dates, the price, where it stands, cancelling and rating. */
 export default function CustomerBookingDetail() {
@@ -41,9 +42,11 @@ export default function CustomerBookingDetail() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [today] = useState(startOfToday);
 
   const load = useCallback(async () => {
-    const { data } = await sb.from("bookings").select("id, car_id, agency_id, date_from, date_to, total_days, price_per_day, service_fee, total_price, status, created_at, cancelled_by").eq("id", id).maybeSingle();
+    await expireOverdue();
+    const { data } = await sb.from("bookings").select("id, car_id, agency_id, date_from, date_to, total_days, price_per_day, service_fee, total_price, status, created_at, cancelled_by, cancellation_reason").eq("id", id).maybeSingle();
     if (!data) { setBooking(null); return; }
     const row = data as Booking;
     setBooking(row);
@@ -90,39 +93,46 @@ export default function CustomerBookingDetail() {
     setReview(data as Review);
   }
 
-  const status = booking.status;
+  const status = shownStatus(booking.status, booking.date_from, today);
   const canCancel = status === "pending" || status === "confirmed";
   // A confirmed booking cancelled in the last 24h before pickup (08:00 on the first day) costs a strike
   const pickup = new Date(booking.date_from); pickup.setHours(8, 0, 0, 0);
   const late = status === "confirmed" && (pickup.getTime() - now) / 3_600_000 < 24;
-  const message = { pending: m.stPending, confirmed: m.stConfirmed, active: m.stActive, completed: m.stCompleted, cancelled: m.stCancelled, no_show: m.stNoShow }[status];
+  const message = status === "expired" ? b.sayExpired : { pending: m.stPending, confirmed: m.stConfirmed, active: m.stActive, completed: m.stCompleted, cancelled: m.stCancelled, no_show: m.stNoShow }[status];
   const duration = booking.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(booking.total_days));
   const photo = car?.images?.[0];
-  const stopped = status === "cancelled" || status === "no_show";
+  const stopped = status === "cancelled" || status === "no_show" || status === "expired";
+  const givenReason = status === "cancelled" ? cancelReasonLabel(booking.cancellation_reason, m.reasons) : null;
 
   return (
     <>
-      <Link href={`/${lang}/dashboard`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {m.title}</Link>
-      <PageHeader title={car ? `${car.make} ${car.model}` : b.title} subtitle={car ? String(car.year) : undefined} action={<StatusBadge status={status} label={t.status[status as keyof typeof t.status]} />} />
+      <BackLink label={t.common.back} href={`/${lang}/dashboard`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {m.title}</BackLink>
+      <BookingHero
+        photo={photo}
+        title={car ? `${car.make} ${car.model}` : b.title}
+        subtitle={[car ? String(car.year) : "", agency?.name ?? ""].filter(Boolean).join(" · ")}
+        status={status}
+        statusLabel={status === "expired" ? b.expired : t.status[booking.status as keyof typeof t.status]}
+        facts={[
+          { label: b.pickupDay, value: longDate(booking.date_from, lang) },
+          { label: b.returnDay, value: longDate(booking.date_to, lang) },
+          { label: b.duration, value: duration },
+          { label: b.reference, value: `#${booking.id.slice(0, 8).toUpperCase()}` },
+        ]}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
-          <Card className="!p-0 overflow-hidden">
-            {photo ? <div className="relative aspect-[16/7] bg-fg/5"><Image src={photo} alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" /></div> : null}
-            <div className="space-y-5 p-6">
-              <p className={`rounded-2xl px-5 py-4 font-semibold ${status === "no_show" ? "bg-danger/15 text-danger" : status === "confirmed" || status === "completed" ? "bg-go/15 text-go" : "bg-fg/10"}`}>{message}</p>
-              {stopped ? null : <BookingProgress status={status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />}
-            </div>
-            <dl className="divide-y divide-fg/10 border-t border-fg/10 px-6">
-              {[
-                [b.period, `${shortDate(booking.date_from, lang)} → ${shortDate(booking.date_to, lang)}`],
-                [b.duration, duration],
-                [b.requestedOn, shortDate(booking.created_at, lang)],
-                [b.reference, `#${booking.id.slice(0, 8).toUpperCase()}`],
-              ].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-6 py-4"><dt className="text-sm text-fg/55">{label}</dt><dd className="text-end font-semibold">{value}</dd></div>
-              ))}
-            </dl>
+          <Card>
+            <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
+            {stopped ? (
+              <div className={`rounded-2xl px-5 py-4 ${status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+                <p className="font-semibold">{message}</p>
+                {givenReason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{givenReason}</span></p> : null}
+              </div>
+            ) : (
+              <BookingProgress status={status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
+            )}
           </Card>
 
           {agency ? (
@@ -150,41 +160,42 @@ export default function CustomerBookingDetail() {
           ) : null}
         </div>
 
-        <div className="space-y-4">
-          <div className="on-volt rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-6">
-            <p className="text-sm text-white/70">{b.total}</p>
-            <p className="font-display mt-1 text-5xl font-extrabold">{formatPrice(booking.total_price, lang)}</p>
-            <dl className="mt-5 space-y-2 border-t border-white/15 pt-4 text-sm">
-              <div className="flex justify-between gap-4"><dt className="text-white/70">{formatPrice(booking.price_per_day, lang)} × {duration}</dt><dd className="font-semibold">{formatPrice(booking.price_per_day * booking.total_days, lang)}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-white/70">{b.serviceFee}</dt><dd className="font-semibold">{formatPrice(booking.service_fee, lang)}</dd></div>
-            </dl>
-            <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80">{b.payAtAgency}</p>
-          </div>
-
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
-
-          {canCancel ? (
-            cancelling ? (
-              <Card className="space-y-4">
-                <p className="font-bold">{m.cancelTitle}</p>
-                <div className="space-y-2" role="radiogroup" aria-label={m.cancelTitle}>
-                  {REASONS.map((value, i) => (
-                    <button key={value} type="button" role="radio" aria-checked={reason === value} onClick={() => setReason(value)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start text-sm font-semibold transition-colors ${reason === value ? "border-danger bg-danger/10 text-danger" : "border-fg/15 hover:bg-fg/5"}`}>
-                      <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${reason === value ? "border-danger" : "border-fg/30"}`}>{reason === value ? <span className="h-1.5 w-1.5 rounded-full bg-danger" /> : null}</span>
-                      {m.reasons[i]}
-                    </button>
-                  ))}
+        <div className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+          <section className="rounded-3xl border border-fg/10 bg-night p-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{b.nextStep}</h2>
+            <p className={`mt-3 rounded-2xl px-4 py-3 font-semibold leading-snug ${status === "no_show" ? "bg-danger/15 text-danger" : status === "confirmed" || status === "completed" ? "bg-go/15 text-go" : "bg-fg/5"}`}>{message}</p>
+            {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
+            {canCancel ? (
+              cancelling ? (
+                <div className="mt-5 space-y-4">
+                  <p className="font-bold">{m.cancelTitle}</p>
+                  <div className="space-y-2" role="radiogroup" aria-label={m.cancelTitle}>
+                    {CANCEL_REASONS.map((value, i) => (
+                      <button key={value} type="button" role="radio" aria-checked={reason === value} onClick={() => setReason(value)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start text-sm font-semibold transition-colors ${reason === value ? "border-danger bg-danger/10" : "border-fg/15 hover:bg-fg/5"}`}>
+                        <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${reason === value ? "border-danger" : "border-fg/30"}`}>{reason === value ? <span className="h-1.5 w-1.5 rounded-full bg-danger" /> : null}</span>
+                        {m.reasons[i]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className={`text-sm ${late ? "font-semibold text-danger" : "text-fg/55"}`}>{late ? m.cancelLate : m.cancelFree}</p>
+                  <div className="flex gap-3">
+                    <PrimaryButton type="button" loading={busy} disabled={!reason} onClick={cancel} danger>{m.cancelConfirm}</PrimaryButton>
+                    <GhostButton type="button" onClick={() => { setCancelling(false); setReason(null); }} className="w-full">{m.keepIt}</GhostButton>
+                  </div>
                 </div>
-                <p className={`text-sm ${late ? "font-semibold text-danger" : "text-fg/55"}`}>{late ? m.cancelLate : m.cancelFree}</p>
-                <div className="flex gap-3">
-                  <PrimaryButton type="button" loading={busy} disabled={!reason} onClick={cancel} className="!bg-[#ff5c3a]">{m.cancelConfirm}</PrimaryButton>
-                  <GhostButton type="button" onClick={() => { setCancelling(false); setReason(null); }} className="w-full">{m.keepIt}</GhostButton>
-                </div>
-              </Card>
-            ) : (
-              <GhostButton type="button" onClick={() => setCancelling(true)} className="w-full">{m.cancelBooking}</GhostButton>
-            )
-          ) : null}
+              ) : (
+                <PrimaryButton type="button" danger onClick={() => setCancelling(true)} className="mt-5">{m.cancelBooking}</PrimaryButton>
+              )
+            ) : null}
+          </section>
+
+          <PaymentCard
+            title={b.payment}
+            total={booking.total_price}
+            lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
+            note={b.payAtAgency}
+            lang={lang}
+          />
 
           {status === "completed" ? (
             <Card className="space-y-4">

@@ -117,3 +117,6 @@ export const HomeIcon = ({ className = "" }: { className?: string }) => (
 export const AlertIcon = ({ className = "" }: { className?: string }) => (
   <svg {...base} className={className} aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16.2h.01" /></svg>
 );
+export const ExternalIcon = ({ className = "" }: { className?: string }) => (
+  <svg {...base} className={className} aria-hidden><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></svg>
+);

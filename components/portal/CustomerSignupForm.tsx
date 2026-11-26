@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/dictionaries/fr";
@@ -19,6 +19,7 @@ import { Checkbox, ErrorNote, Field, GhostButton, PrimaryButton, TextInput } fro
 import PasswordInput from "./PasswordInput";
 import PhoneInput from "./PhoneInput";
 import { useAuth } from "./AuthProvider";
+import { useSignedInRedirect } from "./useSignedInRedirect";
 import { OTP_LENGTH } from "./OtpBoxes";
 import CodeStep from "./CodeStep";
 import Turnstile from "./Turnstile";
@@ -34,6 +35,8 @@ export default function CustomerSignupForm({ lang, dict }: { lang: Locale; dict:
   const t = dict.dash.auth;
   const router = useRouter();
   const { refresh } = useAuth();
+  const finishing = useRef(false);
+  useSignedInRedirect(lang, finishing);
   const nextSuffix = useNextSuffix(lang);
   const [step, setStep] = useState(1);
   const [coding, setCoding] = useState(false);
@@ -114,8 +117,9 @@ export default function CustomerSignupForm({ lang, dict }: { lang: Locale; dict:
     if (digits.some((d) => !d)) { setFormError(t.codeIncomplete); return; }
     setLoading(true);
     setFormError(null);
+    finishing.current = true;
     const { data, error } = await verifyEmailCode(cleanEmail, digits.join(""));
-    if (error) { setLoading(false); setFormError(t.wrongCode); setDigits(Array(OTP_LENGTH).fill("")); return; }
+    if (error) { finishing.current = false; setLoading(false); setFormError(t.wrongCode); setDigits(Array(OTP_LENGTH).fill("")); return; }
     // A password changed after going back from this page replaces the one the account was created with
     if (sentWith && password !== sentWith.password) await sb.auth.updateUser({ password });
     // Documents are optional. If they were all added they go up now; if that fails the account page offers them again.
@@ -123,6 +127,7 @@ export default function CustomerSignupForm({ lang, dict }: { lang: Locale; dict:
     const sent = userId && hasAllDocs(docs) ? await uploadIdentity(userId, docs) : true;
     // The account state was read as soon as the code was accepted, before the documents were filed
     await refresh();
+    finishing.current = false;
     router.replace((sent && readNext(lang)) || `/${lang}/dashboard`);
   }
 

@@ -5,11 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
-import { CalendarIcon, CarIcon, CheckIcon, CoinsIcon, ShieldIcon } from "@/components/Icons";
+import { CalendarIcon, CarIcon, CheckIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { Initial, Loading, Stat, StatusBadge, shortDate } from "./dash-ui";
+import { Initial, Loading, shortDate } from "./dash-ui";
 import IdentityCard from "./IdentityCard";
+import { BookingCard } from "./BookingCards";
+import { expireOverdue, isOverdue, shownStatus } from "@/lib/booking-state";
 
 type Row = {
   id: string; date_from: string; date_to: string; total_days: number; total_price: number; status: string;
@@ -30,22 +32,28 @@ export default function CustomerHome() {
 
   useEffect(() => {
     if (!user) return;
-    sb.from("bookings").select("id, date_from, date_to, total_days, total_price, status, cars(make, model, year, images, agencies(name))").eq("customer_id", user.id).order("created_at", { ascending: false })
+    expireOverdue()
+      .then(() => sb.from("bookings").select("id, date_from, date_to, total_days, total_price, status, cars(make, model, year, images, agencies(name))").eq("customer_id", user.id).order("created_at", { ascending: false }))
       .then(({ data }) => setRows((data ?? []) as unknown as Row[]));
   }, [user]);
 
   if (!rows) return <Loading />;
-  const shown = filter === "all" ? rows : rows.filter((r) => r.status === filter);
-  const countOf = (f: (typeof FILTERS)[number]) => (f === "all" ? rows.length : rows.filter((r) => r.status === f).length);
+  // A request past its pickup day is shown as expired, and counted with the cancelled ones (that is what it becomes)
+  const kind = (r: Row) => (isOverdue(r.status, r.date_from, today) ? "cancelled" : r.status);
+  const shown = filter === "all" ? rows : rows.filter((r) => kind(r) === filter);
+  const ahead = shown.filter((r) => ["pending", "confirmed", "active"].includes(kind(r)));
+  const over = shown.filter((r) => !ahead.includes(r));
+  const countOf = (f: (typeof FILTERS)[number]) => (f === "all" ? rows.length : rows.filter((r) => kind(r) === f).length);
 
   // The trip to look forward to: the one in progress, else the soonest confirmed one, else the soonest request still waiting for the agency
-  const soonest = (status: string) => rows.filter((r) => r.status === status && new Date(r.date_to).getTime() >= today)
+  const soonest = (status: string) => rows.filter((r) => r.status === status && new Date(r.date_to).getTime() >= today && !isOverdue(r.status, r.date_from, today))
     .sort((a, b) => new Date(a.date_from).getTime() - new Date(b.date_from).getTime())[0];
   const trip = rows.find((r) => r.status === "active") ?? soonest("confirmed") ?? soonest("pending");
   const until = trip ? Math.round((new Date(trip.date_from).setHours(0, 0, 0, 0) - today) / DAY) : 0;
   const when = !trip ? "" : trip.status === "active" ? m.ongoing : until <= 0 ? m.todayLabel : until === 1 ? m.tomorrow : fill(m.inDays, { n: until });
-  const completed = rows.filter((r) => r.status === "completed");
+  const completed = rows.filter((r) => kind(r) === "completed");
   const spent = completed.reduce((sum, r) => sum + r.total_price, 0);
+  const figures: [string, string][] = [[m.statBookings, String(rows.length)], [m.statCompleted, String(completed.length)], [m.statSpent, formatPrice(spent, lang)]];
   const photo = trip?.cars?.images?.[0];
 
   return (
@@ -68,42 +76,44 @@ export default function CustomerHome() {
 
       {identity && (identity.status === "none" || identity.status === "rejected") ? <div className="mb-4"><IdentityCard /></div> : null}
 
-      {/* The next trip as a compact card, with the numbers beside it */}
-      <div className="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)]">
-        {trip ? (
-          <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="on-volt group relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15">
-            {photo ? <Image src={photo} alt="" fill sizes="21rem" className="-z-10 object-cover" /> : null}
-            <span aria-hidden className={`absolute inset-0 -z-10 ${photo ? "bg-black/55 backdrop-blur-[3px]" : "bg-black/20"}`} />
-            <div className="flex items-center justify-between gap-3">
-              <span className="truncate text-[11px] font-bold uppercase tracking-wider text-white/75">{trip.status === "pending" ? m.nextPending : m.nextTitle}</span>
-              <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-ink">{when}</span>
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display truncate text-xl font-extrabold leading-tight tracking-tight">{trip.cars ? `${trip.cars.make} ${trip.cars.model}` : "—"}</h2>
-              <p className="mt-0.5 truncate text-xs text-white/70">{trip.cars?.agencies?.name}</p>
-              <p className="mt-3 flex items-center justify-between gap-2 text-sm font-semibold">
-                <span className="flex items-center gap-1.5"><CalendarIcon className="h-4 w-4" /> {shortDate(trip.date_from, lang)} → {shortDate(trip.date_to, lang)}</span>
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px]">{trip.status === "pending" ? m.waiting : t.status[trip.status as keyof typeof t.status]}</span>
-              </p>
-            </div>
-          </Link>
-        ) : (
-          <div className="glass flex flex-col justify-between gap-4 rounded-3xl p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><CarIcon className="h-5 w-5" /></span>
-              <h2 className="font-bold leading-tight">{m.noTripTitle}</h2>
-            </div>
-            <p className="text-sm text-fg/60">{m.noTripText}</p>
-            <Link href={`/${lang}/cars`} className="self-start rounded-full border border-fg/15 px-5 py-2 text-sm font-bold transition-colors hover:bg-fg/10">{m.browseCars}</Link>
+      {/* The next trip */}
+      {trip ? (
+        <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="on-volt group relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15 sm:min-h-44 sm:p-6">
+          {photo ? <Image src={photo} alt="" fill sizes="(min-width: 1024px) 70vw, 100vw" className="-z-10 object-cover" /> : null}
+          <span aria-hidden className={`absolute inset-0 -z-10 ${photo ? "bg-black/55 backdrop-blur-[3px]" : "bg-black/20"}`} />
+          <div className="flex items-center justify-between gap-3">
+            <span className="truncate text-[11px] font-bold uppercase tracking-wider text-white/75">{trip.status === "pending" ? m.nextPending : m.nextTitle}</span>
+            <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-ink">{when}</span>
           </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Stat label={m.statBookings} value={rows.length} icon={<CalendarIcon className="h-[18px] w-[18px]" />} />
-          <Stat label={m.statCompleted} value={completed.length} tone="good" icon={<ShieldIcon className="h-[18px] w-[18px]" />} />
-          <Stat label={m.statSpent} value={formatPrice(spent, lang)} icon={<CoinsIcon className="h-[18px] w-[18px]" />} />
+          <div className="min-w-0">
+            <h2 className="font-display truncate text-xl font-extrabold leading-tight tracking-tight">{trip.cars ? `${trip.cars.make} ${trip.cars.model}` : "—"}</h2>
+            <p className="mt-0.5 truncate text-xs text-white/70">{trip.cars?.agencies?.name}</p>
+            <p className="mt-3 flex items-center justify-between gap-2 text-sm font-semibold">
+              <span className="flex items-center gap-1.5"><CalendarIcon className="h-4 w-4" /> {shortDate(trip.date_from, lang)} → {shortDate(trip.date_to, lang)}</span>
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px]">{trip.status === "pending" ? m.waiting : t.status[trip.status as keyof typeof t.status]}</span>
+            </p>
+          </div>
+        </Link>
+      ) : (
+        <div className="glass flex flex-col justify-between gap-4 rounded-3xl p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><CarIcon className="h-5 w-5" /></span>
+            <h2 className="font-bold leading-tight">{m.noTripTitle}</h2>
+          </div>
+          <p className="text-sm text-fg/60">{m.noTripText}</p>
+          <Link href={`/${lang}/cars`} className="self-start rounded-full border border-fg/15 px-5 py-2 text-sm font-bold transition-colors hover:bg-fg/10">{m.browseCars}</Link>
         </div>
-      </div>
+      )}
+
+      {/* The figures, as one strip */}
+      <dl className="mt-4 grid grid-cols-3 divide-fg/10 rounded-3xl border border-fg/10 bg-night sm:divide-x rtl:sm:divide-x-reverse">
+        {figures.map(([label, value], i) => (
+          <div key={label} className={`px-4 py-4 sm:px-6 sm:py-5 ${i > 0 ? "border-s border-fg/10 sm:border-s-0" : ""}`}>
+            <dt className="text-[11px] font-bold uppercase leading-tight tracking-wider text-fg/55">{label}</dt>
+            <dd className="font-display mt-1.5 text-2xl font-extrabold leading-none tracking-tight sm:text-3xl">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
       <h2 className="font-display mb-4 mt-10 text-2xl font-extrabold">{m.allBookings}</h2>
       {rows.length > 0 ? (
@@ -122,24 +132,32 @@ export default function CustomerHome() {
           <p className="mx-auto mt-2 max-w-md text-sm text-fg/55">{m.emptyHint}</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {shown.map((b) => (
-            <Link key={b.id} href={`/${lang}/dashboard/bookings/${b.id}`} className="glass grid items-center gap-3 rounded-3xl p-4 transition-colors hover:bg-fg/10 sm:grid-cols-[1.6fr_1.1fr_1fr_auto]">
-              <div className="flex min-w-0 items-center gap-4">
-                <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-fg/10">
-                  {b.cars?.images?.[0] ? <Image src={b.cars.images[0]} alt="" fill sizes="80px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center text-fg/25"><CarIcon className="h-6 w-6" /></span>}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{b.cars ? `${b.cars.make} ${b.cars.model} ${b.cars.year}` : "—"}</p>
-                  <p className="truncate text-sm text-fg/55">{b.cars?.agencies?.name ?? ""}</p>
-                </div>
-              </div>
-              <p className="text-sm text-fg/70">{shortDate(b.date_from, lang)} → {shortDate(b.date_to, lang)} <span className="text-fg/45">· {b.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(b.total_days))}</span></p>
-              <p className="font-display text-xl font-extrabold">{formatPrice(b.total_price, lang)}</p>
-              <StatusBadge status={b.status} label={t.status[b.status as keyof typeof t.status]} />
-            </Link>
-          ))}
-        </div>
+        // Everything still ahead first, then what is over
+        [[m.upcomingTitle, ahead], [m.pastTitle, over]].filter(([, list]) => (list as Row[]).length > 0).map(([title, list]) => (
+          <section key={title as string} className="mb-8">
+            {filter === "all" ? <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/55">{title as string}</h3> : null}
+            <div className="space-y-3">
+              {(list as Row[]).map((b) => {
+                const status = shownStatus(b.status, b.date_from, today);
+                return (
+                  <BookingCard
+                    key={b.id}
+                    href={`/${lang}/dashboard/bookings/${b.id}`}
+                    photo={b.cars?.images?.[0]}
+                    title={b.cars ? `${b.cars.make} ${b.cars.model} ${b.cars.year}` : "—"}
+                    subtitle={b.cars?.agencies?.name ?? ""}
+                    dates={{ from: b.date_from, to: b.date_to, days: b.total_days, dayLabel: t.common.day, daysLabel: t.common.days }}
+                    price={b.total_price}
+                    lang={lang}
+                    status={status}
+                    statusLabel={status === "expired" ? t.bookings.expired : t.status[b.status as keyof typeof t.status]}
+                    muted={["completed", "cancelled", "expired", "no_show"].includes(status)}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ))
       )}
     </>
   );

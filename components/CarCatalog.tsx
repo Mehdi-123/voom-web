@@ -6,6 +6,7 @@ import { fill, formatPrice, type Locale } from "@/lib/i18n";
 import type { Car } from "@/lib/cars";
 import { cityOptions, citySlugFor } from "@/lib/cities";
 import { sb } from "@/lib/supabase-browser";
+import { earliestPickup } from "@/lib/booking-state";
 import { CATEGORIES, FUELS, TRANSMISSIONS } from "@/lib/car-options";
 import CarCard from "./CarCard";
 import CityCombobox from "./CityCombobox";
@@ -21,7 +22,6 @@ const cityKey = (name: string) => citySlugFor(name) ?? name;
 /** Where the top of the results stops under the fixed header when they are scrolled into view, in pixels. */
 const RESULTS_GAP = 112;
 
-const todayIso = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
 /** Every car with its filters: period (free on these days), city, type, gearbox, fuel, seats, price, and a sort. The choices live in the address, so a search can be shared. */
 export default function CarCatalog({ cars, lang, dict }: { cars: Car[]; lang: Locale; dict: Dictionary }) {
@@ -31,7 +31,7 @@ export default function CarCatalog({ cars, lang, dict }: { cars: Car[]; lang: Lo
   const [freeIds, setFreeIds] = useState<Set<string> | null>(null);
   const [checking, setChecking] = useState(false);
   const [periodFailed, setPeriodFailed] = useState(false);
-  const [minDate] = useState(todayIso);
+  const [minDate] = useState(earliestPickup);
   const [loadedFromUrl, setLoadedFromUrl] = useState(false);
   const results = useRef<HTMLDivElement>(null);
   // Set when the person changes a filter, so that reading the address or showing the page again never scrolls

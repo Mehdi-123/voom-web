@@ -1,0 +1,36 @@
+import { sb } from "./supabase-browser";
+
+export const dayStart = (iso: string) => { const d = new Date(iso); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** A request nobody answered before its pickup day: the database expires it, and until then it is shown as expired and can no longer be answered. */
+export const isOverdue = (status: string, dateFrom: string, today: number) => status === "pending" && dayStart(dateFrom) < today;
+
+/** The status to show: "expired" for an overdue request, the real one otherwise. */
+export const shownStatus = (status: string, dateFrom: string, today: number) => (isOverdue(status, dateFrom, today) ? "expired" : status);
+
+/** Asks the database to close what ran out of time (expired requests, finished rentals) before a page reads the bookings. Never fails the page. */
+export async function expireOverdue() {
+  try { await sb.rpc("expire_overdue_bookings"); } catch { /* not installed yet, or offline: the page still works */ }
+}
+
+/** The start of today, for the comparisons above. */
+export const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** After this hour (local time) a rental can no longer start the same day. */
+export const LAST_PICKUP_HOUR = 16;
+
+/** The first day a rental can start, as yyyy-mm-dd: today until 18:00, tomorrow after. */
+export function earliestPickup(now: Date = new Date()): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= LAST_PICKUP_HOUR ? 1 : 0));
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+}
+
+/** What a booking means today: its pickup day, its return day, or a rental still going. Nothing for one that is over, cancelled or not today. */
+export function todayRole(status: string, dateFrom: string, dateTo: string, today: number): "pickup" | "return" | "ongoing" | "request" | null {
+  if (!["pending", "confirmed", "active"].includes(status)) return null;
+  const from = dayStart(dateFrom), to = dayStart(dateTo);
+  if (today < from || today > to) return null;
+  if (status === "pending") return from === today ? "request" : null;
+  if (status === "active") return to === today ? "return" : "ongoing";
+  return from === today ? "pickup" : to === today ? "return" : "ongoing";
+}

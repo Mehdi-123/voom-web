@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/dictionaries/fr";
@@ -17,6 +17,7 @@ import { DEFAULT_COUNTRY, formatPhone, isValidPhone, type Country } from "@/lib/
 import { Checkbox, ErrorNote, Field, GhostButton, PrimaryButton, TextInput } from "./ui";
 import PasswordInput from "./PasswordInput";
 import PhoneInput from "./PhoneInput";
+import { useSignedInRedirect } from "./useSignedInRedirect";
 import { OTP_LENGTH } from "./OtpBoxes";
 import CodeStep from "./CodeStep";
 import Turnstile from "./Turnstile";
@@ -31,6 +32,8 @@ type Phase = "form" | "code" | "upload-failed";
 export default function SignupForm({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   const t = dict.dash.auth;
   const router = useRouter();
+  const finishing = useRef(false);
+  useSignedInRedirect(lang, finishing);
   const [step, setStep] = useState(1);
   const [phase, setPhase] = useState<Phase>("form");
   const [loading, setLoading] = useState(false);
@@ -95,11 +98,12 @@ export default function SignupForm({ lang, dict }: { lang: Locale; dict: Diction
     setFormError(null);
     const { data } = await sb.auth.getUser();
     const user = data.user;
-    if (!user || !file) { setLoading(false); setPhase("upload-failed"); return; }
+    if (!user || !file) { finishing.current = false; setLoading(false); setPhase("upload-failed"); return; }
     const path = `${user.id}/license.${file.type === "image/png" ? "png" : "jpg"}`;
     const upload = await sb.storage.from("agency-documents").upload(path, file, { contentType: file.type, upsert: true });
     const update = upload.error ? null : await sb.from("agencies").update({ license_path: path, registration_number: registration.trim() }).eq("user_id", user.id);
     setLoading(false);
+    finishing.current = false;
     if (upload.error || update?.error) { setPhase("upload-failed"); return; }
     router.replace(`/${lang}/dashboard`);
   }
@@ -138,8 +142,9 @@ export default function SignupForm({ lang, dict }: { lang: Locale; dict: Diction
     if (digits.some((d) => !d)) { setFormError(t.codeIncomplete); return; }
     setLoading(true);
     setFormError(null);
+    finishing.current = true;
     const { error } = await verifyEmailCode(cleanEmail, digits.join(""));
-    if (error) { setLoading(false); setFormError(t.wrongCode); setDigits(Array(OTP_LENGTH).fill("")); return; }
+    if (error) { finishing.current = false; setLoading(false); setFormError(t.wrongCode); setDigits(Array(OTP_LENGTH).fill("")); return; }
     // A password changed after going back from this page replaces the one the account was created with
     if (sentWith && password !== sentWith.password) await sb.auth.updateUser({ password });
     await sendDocuments();

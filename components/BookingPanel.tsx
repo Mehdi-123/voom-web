@@ -10,6 +10,7 @@ import RangeCalendar from "./RangeCalendar";
 import { CheckIcon } from "./Icons";
 import { shortDate } from "./portal/dash-ui";
 import { Spinner } from "./portal/ui";
+import { earliestPickup } from "@/lib/booking-state";
 
 type Props = { carId: string; pricePerDay: number; minDays: number; lang: Locale; labels: Dictionary["book"] };
 type Who = { kind: "guest" } | { kind: "agency" } | { kind: "customer"; identity: "none" | "pending" | "approved" | "rejected"; suspended: boolean };
@@ -63,7 +64,7 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
 
   // Dates chosen before signing in come back in the address
   useEffect(() => {
-    const today = iso(new Date());
+    const today = earliestPickup();
     const q = new URLSearchParams(window.location.search);
     const f = q.get("from"), e = q.get("to");
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -73,6 +74,9 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
   }, [minDays]);
 
   useEffect(() => { loadBusyDays(carId).then(setBusy); }, [carId]);
+
+  // The browser keeps this page alive when the person leaves it: coming back must show the booking form again, not the confirmation of the last request
+  useEffect(() => () => { setSent(null); setFrom(""); setTo(""); setError(null); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -130,7 +134,7 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
     if (err || !data) {
       const m = err?.message ?? "";
       if (m.includes("IDENTITY_NOT_VERIFIED")) setWho({ kind: "customer", identity: "none", suspended: false });
-      else setError(m.includes("DUPLICATE_BOOKING") ? t.duplicate : m.includes("MIN_RENTAL_DAYS") ? fill(t.minRentalError, { n: minDays }) : m.includes("AGENCY_NOT_APPROVED") ? t.agencyUnavailable : /overlap|conflict|already/i.test(m) ? t.overlap : t.failed);
+      else setError(m.includes("PICKUP_PASSED") ? t.pickupPassed : m.includes("DUPLICATE_BOOKING") ? t.duplicate : m.includes("MIN_RENTAL_DAYS") ? fill(t.minRentalError, { n: minDays }) : m.includes("AGENCY_NOT_APPROVED") ? t.agencyUnavailable : /overlap|conflict|already/i.test(m) ? t.overlap : t.failed);
       return;
     }
     setSent(data.id);

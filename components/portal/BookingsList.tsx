@@ -1,16 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
-import { formatPrice } from "@/lib/i18n";
 import { BOOKING_SELECT, BookingRow, BookingStatus } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
 import { useDash } from "@/components/portal/DashContext";
-import { Empty, Loading, PageHeader, StatusBadge, shortDate } from "@/components/portal/dash-ui";
+import { Empty, Loading, PageHeader } from "@/components/portal/dash-ui";
+import { BookingCard } from "@/components/portal/BookingCards";
+import { expireOverdue, isOverdue, shownStatus, startOfToday, todayRole } from "@/lib/booking-state";
 import { fill } from "@/lib/i18n";
-import { CarIcon } from "@/components/Icons";
 
 const FILTERS: ("all" | BookingStatus)[] = ["all", "pending", "confirmed", "active", "completed", "cancelled", "no_show"];
 
@@ -21,19 +19,55 @@ export default function BookingsList() {
   const [bookings, setBookings] = useState<BookingRow[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [query, setQuery] = useState("");
+  const [today] = useState(startOfToday);
 
   useEffect(() => {
     if (!agency) return;
-    sb.from("bookings").select(BOOKING_SELECT).eq("agency_id", agency.id).order("created_at", { ascending: false })
+    expireOverdue()
+      .then(() => sb.from("bookings").select(BOOKING_SELECT).eq("agency_id", agency.id).order("created_at", { ascending: false }))
       .then(({ data }) => setBookings((data ?? []) as unknown as BookingRow[]));
   }, [agency]);
 
   if (!bookings) return <Loading />;
+  // A request past its pickup day is shown as expired, and counted with the cancelled ones (that is what it becomes)
+  const kind = (b: BookingRow): BookingStatus => (isOverdue(b.status, b.date_from, today) ? "cancelled" : b.status);
   const needle = query.trim().toLowerCase();
+  const role = (b: BookingRow) => todayRole(b.status, b.date_from, b.date_to, today);
+  const matches = (b: BookingRow, f: (typeof FILTERS)[number]) => f === "all" || kind(b) === f;
   const shown = bookings
-    .filter((b) => filter === "all" || b.status === filter)
+    .filter((b) => matches(b, filter))
     .filter((b) => !needle || `${b.customer?.name ?? ""} ${b.car?.make ?? ""} ${b.car?.model ?? ""}`.toLowerCase().includes(needle));
-  const countOf = (f: (typeof FILTERS)[number]) => (f === "all" ? bookings.length : bookings.filter((b) => b.status === f).length);
+  // Within today: requests to answer, pickups, returns, then rentals still going
+  const order = { request: 0, pickup: 1, return: 2, ongoing: 3 } as const;
+  const countOf = (f: (typeof FILTERS)[number]) => bookings.filter((b) => matches(b, f)).length;
+  const todayNote = { request: t.bookings.requestToday, pickup: t.bookings.pickupToday, return: t.bookings.returnToday, ongoing: t.bookings.ongoingToday };
+
+  const card = (b: BookingRow) => {
+    const status = shownStatus(b.status, b.date_from, today);
+    return (
+      <BookingCard
+        key={b.id}
+        href={`/${lang}/dashboard/bookings/${b.id}`}
+        photo={b.car?.images?.[0]}
+        title={b.customer?.name ?? t.bookings.unknownCustomer}
+        subtitle={b.car ? `${b.car.make} ${b.car.model} ${b.car.year}` : ""}
+        dates={{ from: b.date_from, to: b.date_to, days: b.total_days, dayLabel: t.common.day, daysLabel: t.common.days }}
+        price={b.total_price}
+        lang={lang}
+        status={status}
+        statusLabel={status === "expired" ? t.bookings.expired : t.status[b.status]}
+        attention={status === "pending"}
+        note={role(b) && role(b) !== "ongoing" ? todayNote[role(b)!] : status === "pending" ? t.bookings.sayPending : undefined}
+        noteTone={role(b) && role(b) !== "request" ? "go" : "warn"}
+        muted={status === "completed" || status === "cancelled" || status === "expired" || status === "no_show"}
+      />
+    );
+  };
+  const sorted = (list: BookingRow[]) => [...list].sort((x, y) => order[role(x) ?? "ongoing"] - order[role(y) ?? "ongoing"]);
+  const todays = sorted(shown.filter((b) => role(b) !== null));
+  const groups: { title?: string; list: BookingRow[] }[] = todays.length > 0
+    ? [{ title: t.overview.today, list: todays }, { title: t.bookings.others, list: shown.filter((b) => !todays.includes(b)) }].filter((g) => g.list.length > 0)
+    : [{ list: shown }];
 
   return (
     <>
@@ -50,24 +84,13 @@ export default function BookingsList() {
       {shown.length === 0 ? (
         <Empty>{bookings.length === 0 ? t.bookings.empty : t.bookings.noMatch}</Empty>
       ) : (
-        <div className="space-y-3">
-          {shown.map((b) => (
-            <Link key={b.id} href={`/${lang}/dashboard/bookings/${b.id}`} className="glass grid items-center gap-3 rounded-3xl p-4 transition-colors hover:bg-fg/10 sm:grid-cols-[1.6fr_1.1fr_1fr_auto]">
-              <div className="flex min-w-0 items-center gap-4">
-                <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-fg/10">
-                  {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="80px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center text-fg/25"><CarIcon className="h-6 w-6" /></span>}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</p>
-                  <p className="truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model} ${b.car.year}` : ""}</p>
-                </div>
-              </div>
-              <p className="text-sm text-fg/70">{shortDate(b.date_from, lang)} → {shortDate(b.date_to, lang)} <span className="text-fg/45">· {b.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(b.total_days))}</span></p>
-              <p className="font-display text-xl font-extrabold">{formatPrice(b.total_price, lang)}</p>
-              <StatusBadge status={b.status} label={t.status[b.status]} />
-            </Link>
-          ))}
-        </div>
+        // Whatever the status chosen, what happens today comes first, under its own heading
+        groups.map((g) => (
+          <section key={g.title ?? "all"} className="mb-8">
+            {g.title ? <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fg/55">{g.title}<span className="rounded-full bg-fg/10 px-2 py-0.5 text-[11px] text-fg/70">{g.list.length}</span></h2> : null}
+            <div className="space-y-3">{g.list.map((b) => card(b))}</div>
+          </section>
+        ))
       )}
     </>
   );

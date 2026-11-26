@@ -51,12 +51,12 @@ export function SelectInput({ children, className = "", ...props }: SelectHTMLAt
   return <select {...props} className={`${fieldBase} appearance-none ${className}`}>{children}</select>;
 }
 
-export function PrimaryButton({ loading, children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
+export function PrimaryButton({ loading, danger, children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean; /** Red, without the purple glow: for cancelling, declining and rejecting. */ danger?: boolean }) {
   return (
     <button
       {...props}
       disabled={props.disabled || loading}
-      className={`flex h-14 w-full items-center justify-center gap-2 on-volt rounded-2xl bg-volt px-6 text-base font-bold text-white shadow-lg shadow-volt/30 transition-all hover:bg-volt-soft disabled:cursor-not-allowed disabled:opacity-40 ${className}`}
+      className={`flex h-14 w-full items-center justify-center gap-2 on-volt rounded-2xl px-6 text-base font-bold text-white transition-all disabled:cursor-not-allowed disabled:opacity-40 ${danger ? "bg-[#e5482a] hover:bg-[#f0563a]" : "bg-volt shadow-lg shadow-volt/30 hover:bg-volt-soft"} ${className}`}
     >
       {loading ? <Spinner /> : null}
       {children}

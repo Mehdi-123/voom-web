@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import BackLink from "@/components/BackLink";
 import { useParams } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { formatPrice } from "@/lib/i18n";
@@ -10,13 +10,16 @@ import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { StarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Card, Initial, Loading, PageHeader, StatusBadge, shortDate } from "./dash-ui";
+import { BookingProgress, Card, Initial, Loading, longDate } from "./dash-ui";
+import { BookingHero, PaymentCard } from "./BookingCards";
+import { expireOverdue, isOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
+import { cancelReasonLabel } from "@/lib/cancel-reasons";
 import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
 
 type Customer = { name: string | null; phone: string | null; strike_count: number | null; avatar_url: string | null };
-type Extra = { cancelled_by: string | null };
+type Extra = { cancelled_by: string | null; cancellation_reason: string | null };
 type Review = { id: string; rating: number; comment: string | null };
-type Action = { key: string; label: string; run: () => PromiseLike<{ error: { message: string } | null }>; confirm?: string; danger?: boolean };
+type Action = { key: string; label: string; run: () => PromiseLike<{ error: { message: string } | null }>; confirm?: string; warning?: string; danger?: boolean; /** Not before the pickup day. */ locked?: boolean };
 
 /** One booking: who, what, when, how much, where it stands, the actions that fit its status, and the rating once it is over. */
 export default function BookingDetail() {
@@ -26,7 +29,7 @@ export default function BookingDetail() {
   const t = dict.dash;
   const b = t.bookings;
   const [booking, setBooking] = useState<BookingRow | null | undefined>(undefined);
-  const [extra, setExtra] = useState<Extra>({ cancelled_by: null });
+  const [extra, setExtra] = useState<Extra>({ cancelled_by: null, cancellation_reason: null });
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [stars, setStars] = useState(0);
@@ -37,13 +40,15 @@ export default function BookingDetail() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [today] = useState(startOfToday);
 
   const load = useCallback(async () => {
-    const { data } = await sb.from("bookings").select(`${BOOKING_SELECT}, cancelled_by`).eq("id", id).maybeSingle();
+    await expireOverdue();
+    const { data } = await sb.from("bookings").select(`${BOOKING_SELECT}, cancelled_by, cancellation_reason`).eq("id", id).maybeSingle();
     if (!data) { setBooking(null); return; }
     const row = data as unknown as BookingRow & Extra;
     setBooking({ ...row, customer: null });
-    setExtra({ cancelled_by: row.cancelled_by ?? null });
+    setExtra({ cancelled_by: row.cancelled_by ?? null, cancellation_reason: row.cancellation_reason ?? null });
     const { data: profile } = await sb.from("profiles").select("name, phone, strike_count, avatar_url").eq("id", row.customer_id).maybeSingle();
     setCustomer((profile as Customer | null) ?? null);
     if (row.status === "completed" && user) {
@@ -62,20 +67,27 @@ export default function BookingDetail() {
   const setStatus = (status: string) => () => sb.rpc("set_booking_status", { p_booking_id: id, p_new_status: status });
   const cancel = (reason: string) => () => sb.rpc("cancel_booking", { p_booking_id: id, p_reason: reason });
 
-  const actions: Action[] = booking.status === "pending"
-    ? [
-        { key: "accept", label: b.accept, run: setStatus("confirmed") },
-        { key: "decline", label: b.decline, run: cancel("agency_declined"), confirm: b.confirmDecline, danger: true },
-      ]
-    : booking.status === "confirmed"
+  // Cancelling a confirmed booking costs the agency a strike: say so, and how close the pickup is
+  const pickupIn = Math.round((new Date(booking.date_from).setHours(0, 0, 0, 0) - today) / 86_400_000);
+  const soon = pickupIn <= 2 ? b.cancelSoon.replace("{when}", pickupIn <= 0 ? t.overview.today.toLowerCase() : pickupIn === 1 ? t.overview.tomorrow.toLowerCase() : t.me.inDays.replace("{n}", String(pickupIn))) : "";
+  const notYet = pickupIn > 0;
+
+  const actions: Action[] = isOverdue(booking.status, booking.date_from, today)
+    ? []
+    : booking.status === "pending"
       ? [
-          { key: "active", label: b.markActive, run: setStatus("active") },
-          { key: "noshow", label: b.noShow, run: setStatus("no_show"), confirm: b.confirmNoShow, danger: true },
-          { key: "cancel", label: b.cancel, run: cancel("agency_cancelled"), confirm: b.confirmCancel, danger: true },
+          { key: "accept", label: b.accept, run: setStatus("confirmed") },
+          { key: "decline", label: b.decline, run: cancel("agency_declined"), confirm: b.confirmDecline, danger: true },
         ]
-      : booking.status === "active"
-        ? [{ key: "complete", label: b.complete, run: setStatus("completed") }]
-        : [];
+      : booking.status === "confirmed"
+        ? [
+            { key: "active", label: b.markActive, run: setStatus("active"), locked: notYet },
+            { key: "noshow", label: b.noShow, run: setStatus("no_show"), confirm: b.confirmNoShow, danger: true, locked: notYet },
+            { key: "cancel", label: b.cancel, run: cancel("agency_cancelled"), confirm: b.confirmCancel, warning: [b.cancelWarning, soon].filter(Boolean).join(" "), danger: true },
+          ]
+        : booking.status === "active"
+          ? [{ key: "complete", label: b.complete, run: setStatus("completed") }]
+          : [];
 
   async function perform(action: Action) {
     setBusy(true);
@@ -108,26 +120,38 @@ export default function BookingDetail() {
 
   const strikes = customer?.strike_count ?? 0;
   const strikeTone = strikes === 0 ? "bg-go/15 text-go" : strikes === 1 ? "bg-warn/15 text-warn" : "bg-danger/15 text-danger";
+  const status = shownStatus(booking.status, booking.date_from, today);
   const photo = booking.car?.images?.[0];
-  const stopped = booking.status === "cancelled" || booking.status === "no_show";
+  const reason = booking.status === "cancelled" && extra.cancelled_by === "customer" ? cancelReasonLabel(extra.cancellation_reason, t.me.reasons) : null;
+  const stopped = booking.status === "cancelled" || booking.status === "no_show" || status === "expired";
   const duration = booking.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(booking.total_days));
-  const rows: [string, string][] = [
-    [b.car, booking.car ? `${booking.car.make} ${booking.car.model} ${booking.car.year}` : "—"],
-    [b.period, `${shortDate(booking.date_from, lang)} → ${shortDate(booking.date_to, lang)}`],
-    [b.duration, duration],
-    [b.requestedOn, shortDate(booking.created_at, lang)],
-    [b.reference, `#${booking.id.slice(0, 8).toUpperCase()}`],
-  ];
+  const say = { pending: b.sayPending, confirmed: b.sayConfirmed, active: b.sayActive, completed: b.sayCompleted, cancelled: b.sayCancelled, no_show: b.sayNoShow, expired: b.sayExpired }[status] ?? "";
+  // What can be done now (the pickup-day steps are only mentioned until then), and the one being confirmed
+  const open = actions.filter((a) => !a.locked);
+  const asked = actions.find((a) => a.key === asking) ?? null;
 
   return (
     <>
-      <Link href={`/${lang}/dashboard/bookings`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.nav.bookings}</Link>
-      <PageHeader title={booking.car ? `${booking.car.make} ${booking.car.model}` : b.title} action={<StatusBadge status={booking.status} label={t.status[booking.status]} />} />
+      <BackLink label={t.common.back} href={`/${lang}/dashboard/bookings`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.nav.bookings}</BackLink>
+      <BookingHero
+        photo={photo}
+        title={booking.car ? `${booking.car.make} ${booking.car.model}` : b.title}
+        subtitle={booking.car ? String(booking.car.year) : undefined}
+        status={status}
+        statusLabel={status === "expired" ? b.expired : t.status[booking.status]}
+        facts={[
+          { label: b.pickupDay, value: longDate(booking.date_from, lang) },
+          { label: b.returnDay, value: longDate(booking.date_to, lang) },
+          { label: b.duration, value: duration },
+          { label: b.reference, value: `#${booking.id.slice(0, 8).toUpperCase()}` },
+        ]}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
           {/* Who is renting */}
           <Card>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-fg/60">{b.renter}</h2>
             <div className="flex flex-wrap items-center gap-4">
               <Initial name={customer?.name} src={customer?.avatar_url} className="h-14 w-14 text-2xl" />
               <div className="min-w-0 flex-1">
@@ -146,61 +170,76 @@ export default function BookingDetail() {
             ) : null}
           </Card>
 
-          {/* The car and the dates */}
-          <Card className="!p-0 overflow-hidden">
-            {photo ? <div className="relative aspect-[16/7] bg-fg/5"><Image src={photo} alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" /></div> : null}
-            <dl className="divide-y divide-fg/10 px-6">
-              {rows.map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-6 py-4">
-                  <dt className="text-sm text-fg/55">{label}</dt>
-                  <dd className="text-end font-semibold">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-
           {/* Where it stands */}
           <Card>
             <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
             {stopped ? (
-              <p className={`rounded-2xl px-5 py-4 font-semibold ${booking.status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
-                {booking.status === "no_show" ? t.status.no_show : extra.cancelled_by === "customer" ? b.cancelledByCustomer : b.cancelledByAgency}
-              </p>
+              <div className={`rounded-2xl px-5 py-4 ${booking.status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+                <p className="font-semibold">
+                  {status === "expired" ? b.expired : booking.status === "no_show" ? t.status.no_show : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
+                </p>
+                {reason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{reason}</span></p> : null}
+              </div>
             ) : (
               <BookingProgress status={booking.status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
             )}
           </Card>
         </div>
 
-        <div className="space-y-4">
-          {/* The money */}
-          <div className="on-volt rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-6">
-            <p className="text-sm text-white/70">{b.total}</p>
-            <p className="font-display mt-1 text-5xl font-extrabold">{formatPrice(booking.total_price, lang)}</p>
-            <dl className="mt-5 space-y-2 border-t border-white/15 pt-4 text-sm">
-              <div className="flex justify-between gap-4"><dt className="text-white/70">{formatPrice(booking.price_per_day, lang)} × {duration}</dt><dd className="font-semibold">{formatPrice(booking.price_per_day * booking.total_days, lang)}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-white/70">{b.serviceFee}</dt><dd className="font-semibold">{formatPrice(booking.service_fee, lang)}</dd></div>
-            </dl>
-            <p className="mt-4 rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80">{b.payAtAgency}</p>
-          </div>
+        <div className="space-y-4 lg:sticky lg:top-8 lg:self-start">
+          {/* What to do now */}
+          <section className="rounded-3xl border border-fg/10 bg-night p-6">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{b.nextStep}</h2>
+            <p className="mt-2 font-semibold leading-snug">{status === "expired" ? b.expiredNote : say}</p>
+            {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
+            {actions.length > 0 ? (
+              <div className="mt-5 space-y-3">
+                {asked ? (
+                  <div className="space-y-3 rounded-2xl bg-fg/5 p-4">
+                    <p className="font-semibold">{asked.confirm}</p>
+                    {asked.warning ? <p className="text-sm leading-relaxed text-danger">{asked.warning}</p> : null}
+                    <div className="flex gap-3">
+                      <PrimaryButton type="button" loading={busy} onClick={() => perform(asked)} danger={asked.danger}>{b.yes}</PrimaryButton>
+                      <GhostButton type="button" onClick={() => setAsking(null)} className="w-full">{b.no}</GhostButton>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* A request is answered with two buttons side by side. Later, the main step comes first, then what ends the booking. */}
+                    {booking.status === "pending" ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        {open.map((a) => (
+                          <PrimaryButton key={a.key} type="button" danger={a.danger} loading={!a.danger && busy} onClick={() => (a.confirm ? setAsking(a.key) : perform(a))}>{a.label}</PrimaryButton>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        {open.filter((a) => !a.danger).map((a) => (
+                          <PrimaryButton key={a.key} type="button" loading={busy} onClick={() => (a.confirm ? setAsking(a.key) : perform(a))}>{a.label}</PrimaryButton>
+                        ))}
+                        {open.some((a) => a.danger) ? (
+                          <div className={`grid gap-3 ${open.filter((a) => a.danger).length > 1 ? "grid-cols-2" : ""}`}>
+                            {open.filter((a) => a.danger).map((a) => (
+                              <PrimaryButton key={a.key} type="button" danger onClick={() => setAsking(a.key)} className="!px-3 !text-sm leading-tight">{a.label}</PrimaryButton>
+                            ))}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                    {actions.some((a) => a.locked) ? <p className="text-xs leading-relaxed text-fg/55">{b.pickupActionsNote}</p> : null}
+                  </>
+                )}
+              </div>
+            ) : null}
+          </section>
 
-          {error ? <ErrorNote>{error}</ErrorNote> : null}
-
-          {actions.map((a) =>
-            asking === a.key ? (
-              <Card key={a.key} className="space-y-3">
-                <p className="font-semibold">{a.confirm}</p>
-                <div className="flex gap-3">
-                  <PrimaryButton type="button" loading={busy} onClick={() => perform(a)} className={a.danger ? "!bg-[#ff5c3a]" : ""}>{b.yes}</PrimaryButton>
-                  <GhostButton type="button" onClick={() => setAsking(null)} className="w-full">{b.no}</GhostButton>
-                </div>
-              </Card>
-            ) : a.danger ? (
-              <GhostButton key={a.key} type="button" onClick={() => setAsking(a.key)} className="w-full">{a.label}</GhostButton>
-            ) : (
-              <PrimaryButton key={a.key} type="button" loading={busy} onClick={() => (a.confirm ? setAsking(a.key) : perform(a))}>{a.label}</PrimaryButton>
-            ),
-          )}
+          <PaymentCard
+            title={b.payment}
+            total={booking.total_price}
+            lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
+            note={b.payAtAgency}
+            lang={lang}
+          />
 
           {/* Rate the customer once the rental is over */}
           {booking.status === "completed" ? (

@@ -88,7 +88,7 @@ export default async function CarPage({ params }: Props) {
 
       <div className="bg-paper text-ink">
       <div className="mx-auto max-w-6xl px-5 pb-24 pt-32 sm:pt-40">
-        <BackLink href={`/${lang}/cars`} label={dict.dash.common.back} className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-5 py-2 text-sm font-semibold transition-colors hover:bg-line/60">
+        <BackLink href={`/${lang}/cars`} label={dict.dash.common.back} className="inline-flex items-center gap-2 text-sm font-semibold text-ink/70 transition-colors hover:text-ink">
           <span className="rtl:rotate-180">←</span> {dict.dash.common.back}
         </BackLink>
 

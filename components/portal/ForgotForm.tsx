@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Dictionary } from "@/dictionaries/fr";
@@ -10,6 +10,7 @@ import { authErrorMessage } from "@/lib/auth-errors";
 import { PASSWORD_RULES, isStrongPassword } from "@/lib/password";
 import { ErrorNote, Field, PrimaryButton, TextInput } from "./ui";
 import PasswordInput from "./PasswordInput";
+import { useSignedInRedirect } from "./useSignedInRedirect";
 import OtpBoxes, { OTP_LENGTH } from "./OtpBoxes";
 import Turnstile from "./Turnstile";
 import { turnstileEnabled } from "@/lib/turnstile";
@@ -20,6 +21,9 @@ import { useCooldown } from "@/lib/use-cooldown";
 export default function ForgotForm({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   const t = dict.dash.auth;
   const router = useRouter();
+  // The code signs the person in before the new password is set: the page stays until that is done
+  const resetting = useRef(true);
+  useSignedInRedirect(lang, resetting);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState("");
   const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(""));
@@ -68,6 +72,7 @@ export default function ForgotForm({ lang, dict }: { lang: Locale; dict: Diction
     setLoading(false);
     if (err) { setError(authErrorMessage(dict, err, dict.dash.common.error)); return; }
     // The code already signed the person in, so they go straight to the dashboard
+    resetting.current = false;
     router.replace(`/${lang}/dashboard`);
   }
 

@@ -66,6 +66,7 @@ const fr = {
     minRental: "Durée minimale : {n} jours",
     minRentalError: "Cette voiture se loue au minimum {n} jours.",
     duplicate: "Vous avez déjà envoyé une demande pour cette voiture à ces dates. Attendez la réponse de l'agence, ou choisissez d'autres dates.",
+    pickupPassed: "Le retrait n'est plus possible ce jour-là. Choisissez une date plus tardive.",
     day: "1 jour",
     days: "{n} jours",
     priceOne: "{price} × 1 jour",

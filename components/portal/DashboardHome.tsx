@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
@@ -8,10 +8,13 @@ import { fill, formatPrice } from "@/lib/i18n";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
 import { useDash } from "@/components/portal/DashContext";
-import { CalendarIcon, CarIcon, CoinsIcon, GridIcon, PlusIcon } from "@/components/Icons";
+import { AlertIcon, ArrowIcon, CarIcon, CheckIcon, PlusIcon } from "@/components/Icons";
 import AdminOverview from "@/components/portal/AdminOverview";
 import CustomerHome from "@/components/portal/CustomerHome";
-import { Empty, Initial, Loading, Stat, StatusBadge, shortDate } from "@/components/portal/dash-ui";
+import { CARD_HOVER, Initial, Loading, StatusBadge, longDate, shortDate } from "@/components/portal/dash-ui";
+import { DateRange } from "@/components/portal/BookingCards";
+import { ErrorNote, GhostButton, PrimaryButton } from "@/components/portal/ui";
+import { expireOverdue, isOverdue } from "@/lib/booking-state";
 import ReviewNotice from "@/components/portal/ReviewNotice";
 
 export default function DashboardHome() {
@@ -25,21 +28,55 @@ function AgencyOverview() {
   const t = dict.dash;
   const o = t.overview;
   const [bookings, setBookings] = useState<BookingRow[] | null>(null);
-  const [fleet, setFleet] = useState<{ total: number; visible: number } | null>(null);
+  const [fleet, setFleet] = useState<{ total: number; visible: number; photos: string[] } | null>(null);
   const [today] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!agency) return;
+    await expireOverdue();
+    const { data } = await sb.from("bookings").select(BOOKING_SELECT).eq("agency_id", agency.id).order("created_at", { ascending: false });
+    setBookings((data ?? []) as unknown as BookingRow[]);
+  }, [agency]);
+
+  /** Accepts or declines a request from the overview, without opening it. */
+  async function answer(b: BookingRow, accept: boolean) {
+    setBusy(b.id);
+    setAnswerError(null);
+    const { error } = accept
+      ? await sb.rpc("set_booking_status", { p_booking_id: b.id, p_new_status: "confirmed" })
+      : await sb.rpc("cancel_booking", { p_booking_id: b.id, p_reason: "agency_declined" });
+    setBusy(null);
+    setDeclining(null);
+    if (error) { setAnswerError(`${t.bookings.actionFailed} ${error.message}`); return; }
+    await load();
+  }
 
   useEffect(() => {
     if (!agency) return;
-    sb.from("bookings").select(BOOKING_SELECT).eq("agency_id", agency.id).order("created_at", { ascending: false })
-      .then(({ data }) => setBookings((data ?? []) as unknown as BookingRow[]));
-    sb.from("cars").select("id, is_available").eq("agency_id", agency.id)
-      .then(({ data }) => setFleet({ total: data?.length ?? 0, visible: data?.filter((c) => c.is_available).length ?? 0 }));
-  }, [agency]);
+    // fetch on mount: the state is set after the request resolves
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    sb.from("cars").select("id, is_available, images").eq("agency_id", agency.id)
+      .then(({ data }) => setFleet({ total: data?.length ?? 0, visible: data?.filter((c) => c.is_available).length ?? 0, photos: (data ?? []).flatMap((c) => (c.images?.[0] ? [c.images[0] as string] : [])).slice(0, 4) }));
+  }, [agency, load]);
+
+  // Escape closes the dialog
+  useEffect(() => {
+    if (!declining) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDeclining(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [declining]);
 
   if (!agency || !bookings) return <Loading />;
 
   const now = new Date(today);
-  const pending = bookings.filter((b) => b.status === "pending");
+  const declined = bookings.find((b) => b.id === declining) ?? null;
+  // A request past its pickup day can no longer be answered
+  const pending = bookings.filter((b) => b.status === "pending" && !isOverdue(b.status, b.date_from, today));
   const completed = bookings.filter((b) => b.status === "completed");
   const month = completed
     .filter((b) => { const d = new Date(b.created_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
@@ -58,7 +95,18 @@ function AgencyOverview() {
   const upcoming = [
     ...bookings.filter((b) => b.status === "confirmed" && new Date(b.date_from).getTime() >= today).map((b) => ({ b, kind: "pickup" as const, at: b.date_from })),
     ...bookings.filter((b) => b.status === "active").map((b) => ({ b, kind: "return" as const, at: b.date_to })),
-  ].sort((x, y) => new Date(x.at).getTime() - new Date(y.at).getTime()).slice(0, 5);
+  ].sort((x, y) => new Date(x.at).getTime() - new Date(y.at).getTime()).slice(0, 6);
+  // One heading per day, with what happens that day under it
+  const dayLabel = (at: string) => {
+    const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - today) / 86_400_000);
+    return days <= 0 ? o.today : days === 1 ? o.tomorrow : longDate(at, lang);
+  };
+  const timeline = upcoming.reduce<{ label: string; items: typeof upcoming }[]>((days, item) => {
+    const label = dayLabel(item.at);
+    const last = days[days.length - 1];
+    if (last?.label === label) last.items.push(item); else days.push({ label, items: [item] });
+    return days;
+  }, []);
 
   return (
     <>
@@ -81,89 +129,145 @@ function AgencyOverview() {
 
       {agency.approval_status === "pending" ? <ReviewNotice title={o.reviewTitle} text={o.reviewBanner} steps={o.reviewSteps} /> : null}
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-4">
-        <Stat label={o.toHandle} value={pending.length} tone="accent" icon={<GridIcon className="h-[18px] w-[18px]" />} />
-        <Stat label={o.active} value={bookings.filter((b) => b.status === "active").length} icon={<CalendarIcon className="h-[18px] w-[18px]" />} />
-        <Stat label={o.month} value={formatPrice(month, lang)} tone="good" icon={<CoinsIcon className="h-[18px] w-[18px]" />} hint={diff === 0 ? undefined : <span className={diff > 0 ? "text-go" : "text-danger"}>{fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</span>} />
-        <Stat label={o.total} value={formatPrice(total, lang)} icon={<CoinsIcon className="h-[18px] w-[18px]" />} />
-      </div>
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-12">
+          {/* What needs an answer: one list, one line per request */}
+          <section>
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <h2 className="font-display flex items-center gap-3 text-2xl font-extrabold">
+                {o.needsAnswer}
+                {pending.length > 0 ? <span className="rounded-full bg-warn px-2.5 py-0.5 text-sm font-bold text-white">{pending.length}</span> : null}
+              </h2>
+              <Link href={`/${lang}/dashboard/bookings`} className="text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
+            </div>
+            {answerError ? <div className="mb-4"><ErrorNote>{answerError}</ErrorNote></div> : null}
+            {pending.length === 0 ? (
+              <div className="flex items-center gap-4 rounded-3xl border border-fg/10 bg-night p-6">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-go/15 text-go"><CheckIcon className="h-5 w-5" /></span>
+                <p className="font-semibold text-fg/70">{o.none}</p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-fg/10 overflow-hidden rounded-3xl border border-warn/40 bg-night">
+                {pending.slice(0, 5).map((b) => (
+                  <li key={b.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:p-5">
+                    <Initial name={b.customer?.name} src={b.customer?.avatar_url} className="h-12 w-12 text-lg" />
+                    <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="min-w-[12rem] flex-1 hover:text-volt-soft">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                        <span className="font-display shrink-0 text-lg font-extrabold">{formatPrice(b.total_price, lang)}</span>
+                      </span>
+                      <span className="mt-0.5 block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
+                      <span className="mt-1.5 block"><DateRange from={b.date_from} to={b.date_to} days={b.total_days} lang={lang} dayLabel={t.common.day} daysLabel={t.common.days} /></span>
+                    </Link>
+                    <div className="flex w-full gap-2 sm:w-auto">
+                      <PrimaryButton type="button" loading={busy === b.id} onClick={() => answer(b, true)} className="!h-10 !flex-1 !px-6 !text-sm sm:!w-auto">{t.bookings.accept}</PrimaryButton>
+                      <PrimaryButton type="button" danger onClick={() => setDeclining(b.id)} className="!h-10 !flex-1 !px-5 !text-sm sm:!w-auto sm:!flex-none">{t.bookings.decline}</PrimaryButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-2xl font-extrabold">{o.pendingTitle}</h2>
-            <Link href={`/${lang}/dashboard/bookings`} className="text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
-          </div>
-          {pending.length === 0 ? (
-            <Empty>{o.none}</Empty>
-          ) : (
-            <div className="space-y-3">
-              {pending.slice(0, 5).map((b) => (
-                <Link key={b.id} href={`/${lang}/dashboard/bookings/${b.id}`} className="glass flex items-center gap-4 rounded-3xl p-4 transition-colors hover:bg-fg/10">
-                  <Initial name={b.customer?.name} src={b.customer?.avatar_url} className="h-12 w-12 text-lg" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</p>
-                    <p className="truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""} · {shortDate(b.date_from, lang)} → {shortDate(b.date_to, lang)}</p>
-                  </div>
-                  <span className="font-display shrink-0 text-lg font-extrabold">{formatPrice(b.total_price, lang)}</span>
-                </Link>
+          {/* The days ahead, as a timeline */}
+          <section>
+            <h2 className="font-display mb-5 text-2xl font-extrabold">{o.upcomingTitle}</h2>
+            {timeline.length === 0 ? (
+              <p className="rounded-3xl border border-dashed border-fg/15 p-8 text-center text-sm text-fg/55">{o.noUpcoming}</p>
+            ) : (
+              <ol className="ms-2 border-s border-fg/15">
+                {timeline.map((day) => (
+                  <li key={day.label} className="relative pb-7 ps-7 last:pb-0">
+                    <span aria-hidden className="absolute -start-[6px] top-1 h-3 w-3 rounded-full bg-volt ring-4 ring-page" />
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-fg/60">{day.label}</h3>
+                    <ul className="mt-3 space-y-2">
+                      {day.items.map(({ b, kind }) => (
+                        <li key={`${b.id}-${kind}`}>
+                          <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`flex items-center gap-4 rounded-2xl border border-fg/10 bg-night px-4 py-3 ${CARD_HOVER}`}>
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${kind === "pickup" ? "bg-go/15 text-go" : "bg-warn/15 text-warn"}`}>
+                              <ArrowIcon className={`h-4 w-4 ${kind === "pickup" ? "-rotate-45" : "rotate-[135deg]"} rtl:scale-x-[-1]`} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-semibold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                              <span className="block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
+                            </span>
+                            <span className={`shrink-0 text-xs font-bold ${kind === "pickup" ? "text-go" : "text-warn"}`}>{kind === "pickup" ? o.pickupLabel : o.returnLabel}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        {/* The money and the fleet: the one coloured block of the page, and a quiet card under it */}
+        <aside className="space-y-6">
+          <section className="on-volt overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-6 shadow-xl shadow-volt/15 sm:p-7">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/70">{o.month}</p>
+              <Link href={`/${lang}/dashboard/earnings`} className="text-xs font-bold text-white/80 hover:text-white">{t.common.seeAll} <span aria-hidden className="inline-block rtl:rotate-180">→</span></Link>
+            </div>
+            <p className="font-display mt-2 whitespace-nowrap text-[clamp(2rem,3.4vw,2.75rem)] font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
+            {diff === 0 ? null : <p className="mt-2 text-xs font-bold text-white/80">{fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
+
+            <div className="mt-6 flex h-28 items-end gap-2.5" aria-hidden>
+              {months.map((m, i) => (
+                <div key={m.k} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={formatPrice(m.value, lang)}>
+                  <span className={`w-full rounded-t-md ${i === 5 ? "bg-white" : "bg-white/30"}`} style={{ height: `${Math.max(m.value > 0 ? 8 : 3, (m.value / peak) * 100)}%` }} />
+                  <span className="text-[10px] font-semibold capitalize text-white/70">{m.label}</span>
+                </div>
               ))}
             </div>
-          )}
 
-          <div className="mt-10">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-extrabold">{t.earnings.months}</h2>
-              <Link href={`/${lang}/dashboard/earnings`} className="text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
-            </div>
-            <div className="glass rounded-3xl p-6">
-              <div className="flex h-36 items-end gap-3" aria-hidden>
-                {months.map((m, i) => (
-                  <div key={m.k} className="flex h-full flex-1 flex-col items-center justify-end gap-2" title={formatPrice(m.value, lang)}>
-                    <span className={`w-full rounded-t-lg ${i === 5 ? "bg-volt" : "bg-volt/35"}`} style={{ height: `${Math.max(m.value > 0 ? 8 : 3, (m.value / peak) * 100)}%` }} />
-                    <span className="text-[11px] font-semibold capitalize text-fg/55">{m.label}</span>
-                  </div>
-                ))}
+            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/20 pt-5">
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-white/70">{o.active}</dt>
+                <dd className="font-display mt-1 text-2xl font-extrabold leading-none">{bookings.filter((b) => b.status === "active").length}</dd>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-8">
-          <div>
-            <h2 className="font-display mb-4 text-2xl font-extrabold">{o.upcomingTitle}</h2>
-            {upcoming.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-fg/15 p-8 text-center text-sm text-fg/55">{o.noUpcoming}</div>
-            ) : (
-              <div className="glass divide-y divide-fg/10 rounded-3xl px-5">
-                {upcoming.map(({ b, kind, at }) => (
-                  <Link key={`${b.id}-${kind}`} href={`/${lang}/dashboard/bookings/${b.id}`} className="flex items-center gap-4 py-4 transition-colors hover:text-volt-soft">
-                    <span className={`flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-2xl text-center ${kind === "pickup" ? "bg-go/15 text-go" : "bg-warn/15 text-warn"}`}>
-                      <span className="text-[10px] font-bold uppercase leading-none">{kind === "pickup" ? o.pickupLabel : o.returnLabel}</span>
-                      <span className="mt-1 text-sm font-extrabold leading-none">{shortDate(at, lang)}</span>
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
-                      <span className="block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
-                    </span>
-                  </Link>
-                ))}
+              <div>
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-white/70">{o.total}</dt>
+                <dd className="font-display mt-1 whitespace-nowrap text-2xl font-extrabold leading-none">{formatPrice(total, lang)}</dd>
               </div>
-            )}
-          </div>
+            </dl>
+          </section>
 
-          <Link href={`/${lang}/dashboard/fleet`} className="glass flex items-center justify-between gap-4 rounded-3xl p-5 transition-colors hover:bg-fg/10">
-            <span className="flex items-center gap-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-volt/20 text-volt-soft"><CarIcon className="h-6 w-6" /></span>
-              <span>
-                <span className="block font-bold">{t.nav.fleet}</span>
-                <span className="block text-sm text-fg/55">{fleet ? `${fill(o.fleetCount, { n: fleet.total })} · ${fill(o.carsVisible, { n: fleet.visible })}` : "…"}</span>
+          <Link href={`/${lang}/dashboard/fleet`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-bold">{t.nav.fleet}</h2>
+              <span aria-hidden className="text-fg/40 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
+            </div>
+            <div className="mt-4 flex items-center gap-4">
+              <span className="flex ps-3">
+                {fleet?.photos.length ? fleet.photos.map((src) => (
+                  <span key={src} className="relative -ms-3 h-12 w-12 overflow-hidden rounded-full bg-fg/10 ring-2 ring-night">
+                    <Image src={src} alt="" fill sizes="48px" className="object-cover" />
+                  </span>
+                )) : (
+                  <span className="-ms-3 flex h-12 w-12 items-center justify-center rounded-full bg-volt/15 text-volt-soft ring-2 ring-night"><CarIcon className="h-5 w-5" /></span>
+                )}
               </span>
-            </span>
-            <span aria-hidden className="text-fg/40 rtl:rotate-180">→</span>
+              <span className="text-sm text-fg/60">{fleet ? `${fill(o.fleetCount, { n: fleet.total })} · ${fill(o.carsVisible, { n: fleet.visible })}` : "…"}</span>
+            </div>
           </Link>
-        </section>
+        </aside>
       </div>
+      {declined ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="decline-title" className="scrim menu-in fixed inset-0 z-[60] flex items-center justify-center px-5" onClick={() => setDeclining(null)}>
+          <div className="w-full max-w-sm rounded-[2rem] border border-fg/10 bg-night p-8 text-center text-fg shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-danger/15 text-danger"><AlertIcon className="h-7 w-7" /></span>
+            <h2 id="decline-title" className="font-display mt-5 text-2xl font-extrabold">{t.bookings.confirmDecline}</h2>
+            <p className="mt-2 font-semibold text-fg/70">{declined.customer?.name ?? t.bookings.unknownCustomer}</p>
+            <p className="text-sm text-fg/55">{declined.car ? `${declined.car.make} ${declined.car.model}` : ""} · {shortDate(declined.date_from, lang)} → {shortDate(declined.date_to, lang)}</p>
+            <div className="mt-7 flex flex-col gap-3">
+              <PrimaryButton type="button" danger loading={busy === declined.id} onClick={() => answer(declined, false)}>{t.bookings.decline}</PrimaryButton>
+              <GhostButton type="button" onClick={() => setDeclining(null)} className="w-full">{t.common.cancel}</GhostButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

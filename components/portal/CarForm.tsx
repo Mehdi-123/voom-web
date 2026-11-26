@@ -1,7 +1,7 @@
 "use client";
 
 import { DragEvent, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
@@ -169,7 +169,7 @@ export default function CarForm() {
       {queue[0] ? (
         <PhotoCropper key={queueTotal - queue.length} file={queue[0]} index={queueTotal - queue.length} total={queueTotal} labels={f.crop} cancelLabel={t.common.cancel} onDone={addCropped} onSkip={nextInQueue} onCancel={() => setQueue([])} />
       ) : null}
-      <Link href={`/${lang}/dashboard/fleet`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.nav.fleet}</Link>
+      <BackLink label={t.common.back} href={`/${lang}/dashboard/fleet`} className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.nav.fleet}</BackLink>
       <PageHeader title={carId ? f.editTitle : f.newTitle} subtitle={agency.approval_status === "pending" ? f.reviewNote : undefined} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
