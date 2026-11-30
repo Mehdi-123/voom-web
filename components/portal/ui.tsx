@@ -56,7 +56,7 @@ export function PrimaryButton({ loading, danger, children, className = "", ...pr
     <button
       {...props}
       disabled={props.disabled || loading}
-      className={`flex h-14 w-full items-center justify-center gap-2 on-volt rounded-2xl px-6 text-base font-bold text-white transition-all disabled:cursor-not-allowed disabled:opacity-40 ${danger ? "bg-[#e5482a] hover:bg-[#f0563a]" : "bg-volt shadow-lg shadow-volt/30 hover:bg-volt-soft"} ${className}`}
+      className={`flex h-14 w-full items-center justify-center gap-2 on-volt rounded-2xl px-6 text-base font-bold text-white transition-all disabled:cursor-not-allowed disabled:opacity-40 ${danger ? "bg-[#e5482a] hover:bg-[#f0563a]" : "bg-volt hover:bg-volt-soft"} ${className}`}
     >
       {loading ? <Spinner /> : null}
       {children}

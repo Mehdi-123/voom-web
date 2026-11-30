@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { KeyboardEvent as ReactKeyboardEvent, ReactNode, useState } from "react";
 import Image from "next/image";
 import { StarIcon } from "@/components/Icons";
 import { Spinner } from "./ui";
@@ -83,19 +83,22 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-3xl border border-dashed border-fg/15 p-12 text-center text-fg/60">{children}</div>;
 }
 
+/** The locale dates and numbers are written in for each language of the site. */
+export const dateLocale = (lang: string) => (lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : "fr-MA");
+
 /** Day and month in the reader's language, e.g. "12 nov." */
 export function shortDate(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 }
 
 /** Weekday, day and month, e.g. "Mon 10 Nov". */
 export function longDate(iso: string, locale: string): string {
-  return new Date(iso).toLocaleDateString(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(dateLocale(locale), { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** "5 min ago", "2 days ago", in the reader's language. */
 export function timeAgo(iso: string, locale: string, now: number): string {
-  const rtf = new Intl.RelativeTimeFormat(locale === "ar" ? "ar-MA" : locale === "en" ? "en-GB" : "fr-MA", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(dateLocale(locale), { numeric: "auto" });
   const minutes = Math.round((new Date(iso).getTime() - now) / 60_000);
   if (Math.abs(minutes) < 60) return rtf.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
@@ -103,12 +106,49 @@ export function timeAgo(iso: string, locale: string, now: number): string {
   return rtf.format(Math.round(hours / 24), "day");
 }
 
-/** Five stars, filled up to the value (read only). */
+/** Five stars, filled up to the value, to the nearest half (read only). */
 export function Stars({ value, className = "h-4 w-4" }: { value: number; className?: string }) {
+  const v = Math.round(value * 2) / 2;
   return (
     <span className="inline-flex gap-0.5 text-warn" aria-label={`${value}/5`}>
-      {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} filled={i <= Math.round(value)} className={`${className} ${i <= Math.round(value) ? "" : "text-fg/25"}`} />)}
+      {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} filled={v >= i} half={v === i - 0.5} className={`${className} ${v >= i - 0.5 ? "" : "text-fg/25"}`} />)}
     </span>
+  );
+}
+
+/** Five stars to rate with, in half steps: click or tap the left half of a star for a half, the right half for a whole. Arrow keys move by half a star. */
+export function StarPicker({ value, onChange, label, readOnly }: { value: number; onChange?: (value: number) => void; label: string; readOnly?: boolean }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const shown = hover ?? value;
+  const rtl = (el: HTMLElement) => getComputedStyle(el).direction === "rtl";
+  const at = (e: { clientX: number; currentTarget: HTMLElement }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const ratio = (e.clientX - box.left) / box.width;
+    return Math.min(5, Math.max(0.5, Math.ceil((rtl(e.currentTarget) ? 1 - ratio : ratio) * 10) / 2));
+  };
+  function key(e: ReactKeyboardEvent<HTMLElement>) {
+    if (readOnly || !onChange) return;
+    const more = e.key === "ArrowUp" || e.key === (rtl(e.currentTarget) ? "ArrowLeft" : "ArrowRight");
+    const less = e.key === "ArrowDown" || e.key === (rtl(e.currentTarget) ? "ArrowRight" : "ArrowLeft");
+    if (!more && !less) return;
+    e.preventDefault();
+    onChange(Math.min(5, Math.max(0.5, (value || 0) + (more ? 0.5 : -0.5))));
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <div
+        role="slider" aria-label={label} aria-valuemin={0.5} aria-valuemax={5} aria-valuenow={value || undefined} aria-valuetext={value ? `${value}/5` : undefined} aria-readonly={readOnly}
+        tabIndex={readOnly ? -1 : 0}
+        onPointerMove={readOnly ? undefined : (e) => { if (e.pointerType === "mouse") setHover(at(e)); }}
+        onPointerLeave={() => setHover(null)}
+        onClick={readOnly || !onChange ? undefined : (e) => onChange(at(e))}
+        onKeyDown={key}
+        className={`inline-flex gap-1 rounded-lg text-warn outline-none focus-visible:ring-2 focus-visible:ring-volt/60 ${readOnly ? "" : "cursor-pointer"}`}
+      >
+        {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} filled={shown >= i} half={shown === i - 0.5} className={`h-9 w-9 ${shown >= i - 0.5 ? "" : "text-fg/25"}`} />)}
+      </div>
+      <span className="font-display min-w-8 text-xl font-extrabold tabular-nums">{shown || ""}</span>
+    </div>
   );
 }
 

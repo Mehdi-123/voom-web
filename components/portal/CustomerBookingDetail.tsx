@@ -6,10 +6,9 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { formatPrice } from "@/lib/i18n";
-import { StarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Card, Initial, Loading, Stars, longDate } from "./dash-ui";
+import { BookingProgress, Card, Initial, Loading, StarPicker, Stars, longDate } from "./dash-ui";
 import { BookingHero, PaymentCard } from "./BookingCards";
 import { expireOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
 import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
@@ -200,13 +199,7 @@ export default function CustomerBookingDetail() {
           {status === "completed" ? (
             <Card className="space-y-4">
               <h2 className="font-bold">{review ? b.rateDone : m.rateTitle}</h2>
-              <div className="flex gap-1" role="radiogroup" aria-label={m.rateTitle}>
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <button key={i} type="button" disabled={!!review} onClick={() => { setStars(i); setRateError(null); }} role="radio" aria-checked={i <= (review?.rating ?? stars)} aria-label={`${i}`} className="p-0.5 text-warn transition-transform enabled:hover:scale-110 disabled:cursor-default">
-                    <StarIcon filled={i <= (review?.rating ?? stars)} className={`h-8 w-8 ${i <= (review?.rating ?? stars) ? "" : "text-fg/25"}`} />
-                  </button>
-                ))}
-              </div>
+              <StarPicker value={review?.rating ?? stars} onChange={(v) => { setStars(v); setRateError(null); }} readOnly={!!review} label={m.rateTitle} />
               {review ? (
                 review.comment ? <p className="text-fg/80">{review.comment}</p> : null
               ) : (

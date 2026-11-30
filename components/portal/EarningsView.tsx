@@ -2,27 +2,37 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
+import { CarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
+import AreaChart from "./AreaChart";
 import { useDash } from "./DashContext";
-import { Card, Empty, Loading, PageHeader, Stat, shortDate } from "./dash-ui";
+import { Empty, Loading, dateLocale } from "./dash-ui";
 
-type Row = { id: string; total_price: number; created_at: string; date_from: string; date_to: string; car: { make: string; model: string } | null };
+type Row = {
+  id: string; car_id: string; total_price: number; created_at: string; date_from: string; date_to: string;
+  car: { make: string; model: string; images: string[] | null } | null; customer: { name: string | null } | null;
+};
 
 const monthKey = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+const RECENT = 8;
+const BEST_CARS = 5;
 
-/** What the agency earned from completed bookings, month by month (the same figures as the app's Earnings tab). */
+/** What the agency earned from completed bookings: this month up front, the year as a curve, the cars that earn most, and every payment by month. */
 export default function EarningsView() {
   const { agency } = useAuth();
   const { lang, dict } = useDash();
   const t = dict.dash.earnings;
+  const locale = dateLocale(lang);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [now] = useState(() => new Date());
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (!agency) return;
-    sb.from("bookings").select("id, total_price, created_at, date_from, date_to, car:cars!car_id(make, model)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
+    sb.from("bookings").select("id, car_id, total_price, created_at, date_from, date_to, car:cars!car_id(make, model, images), customer:profiles!customer_id(name)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
       .then(({ data }) => setRows((data ?? []) as unknown as Row[]));
   }, [agency]);
 
@@ -35,66 +45,115 @@ export default function EarningsView() {
   const lastMonth = sumFor(current - 1);
   const avg = rows.length ? Math.round(total / rows.length) : 0;
   const diff = thisMonth - lastMonth;
+  const monthName = (key: number, style: "short" | "long") => new Date(Math.floor(key / 12), key % 12, 1).toLocaleDateString(locale, style === "short" ? { month: "short" } : { month: "long", year: "numeric" });
+  const months = Array.from({ length: 12 }, (_, i) => { const key = current - (11 - i); return { key, label: monthName(key, "short"), value: sumFor(key) }; });
 
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const key = current - (5 - i);
-    const date = new Date(Math.floor(key / 12), key % 12, 1);
-    return { key, label: date.toLocaleDateString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : "fr-MA", { month: "short" }), value: sumFor(key) };
-  });
-  const max = Math.max(...months.map((m) => m.value), 1);
+  // The cars that bring in the most
+  const byCar = new Map<string, { car: Row["car"]; sum: number; trips: number }>();
+  for (const r of rows) {
+    const entry = byCar.get(r.car_id) ?? { car: r.car, sum: 0, trips: 0 };
+    entry.sum += r.total_price;
+    entry.trips += 1;
+    byCar.set(r.car_id, entry);
+  }
+  const best = [...byCar.values()].sort((a, b) => b.sum - a.sum).slice(0, BEST_CARS);
+
+  // The latest payments, a heading per month with what that month brought
+  const shown = all ? rows : rows.slice(0, RECENT);
+  const groups = shown.reduce<{ key: number; list: Row[] }[]>((acc, r) => {
+    const key = monthKey(new Date(r.created_at));
+    const last = acc[acc.length - 1];
+    if (last?.key === key) last.list.push(r); else acc.push({ key, list: [r] });
+    return acc;
+  }, []);
+
+  const facts = [[t.allTime, formatPrice(total, lang)], [t.avg, formatPrice(avg, lang)], [t.trips, String(rows.length)], [t.lastMonth, formatPrice(lastMonth, lang)]];
+  const card = "rounded-3xl border border-fg/10 bg-night p-5 sm:p-6";
 
   return (
     <>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="on-volt relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-8 shadow-2xl shadow-volt/20 lg:col-span-2">
-          <span aria-hidden className="glow-blob absolute -end-20 -top-20 -z-10 h-80 w-80" />
-          <p className="text-xs font-bold uppercase tracking-wider text-white/70">{t.allTime}</p>
-          <p className="font-display mt-3 text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-6xl xl:text-7xl">{formatPrice(total, lang)}</p>
-          <p className="mt-4 text-sm text-white/70">{t.trips}: {rows.length}</p>
+      {/* The cover: this month, the totals, and the year as a curve */}
+      <section className="on-volt relative isolate mb-8 grid gap-x-8 gap-y-6 overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <span aria-hidden className="glow-blob absolute -end-24 -top-24 -z-10 h-80 w-80" />
+        <div className="lg:col-start-1 lg:row-start-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-white/70">{t.title} · {t.thisMonth}</p>
+          <p className="font-display mt-2 text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-5xl">{formatPrice(thisMonth, lang)}</p>
+          {diff === 0 ? null : (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
+              <span aria-hidden>{diff > 0 ? "↑" : "↓"}</span>{fill(t.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}
+            </p>
+          )}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-          <Stat label={t.thisMonth} value={formatPrice(thisMonth, lang)} tone="good" />
-          <Stat label={t.avg} value={formatPrice(avg, lang)} />
-        </div>
-      </div>
+        <AreaChart className="text-white lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" height={300} values={months.map((m) => m.value)} labels={months.map((m) => m.label)} format={(v) => formatPrice(v, lang)} summary={t.months} />
+        <dl className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-2">
+          {facts.map(([label, value]) => (
+            <div key={label} className="min-w-0 rounded-2xl bg-white/10 p-4 backdrop-blur-md">
+              <dt className="text-xs font-semibold text-white/75">{label}</dt>
+              <dd className="font-display mt-1.5 text-xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Card className="!p-7">
-          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{t.months}</h2>
-            <p className={`text-sm font-bold ${diff >= 0 ? "text-go" : "text-danger"}`}>{fill(t.vs, { diff: `${diff >= 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>
-          </div>
-          <div className="flex h-56 items-end gap-3">
-            {months.map((m) => (
-              <div key={m.key} className="flex h-full flex-1 flex-col items-center justify-end gap-2" title={formatPrice(m.value, lang)}>
-                <span className="text-[11px] font-semibold text-fg/55">{m.value > 0 ? Math.round(m.value).toLocaleString(lang === "en" ? "en-GB" : "fr-MA") : ""}</span>
-                <span className={`w-full rounded-t-xl transition-all ${m.key === current ? "bg-volt" : "bg-volt/35"}`} style={{ height: `${Math.max(m.value > 0 ? 6 : 2, (m.value / max) * 100)}%` }} />
-                <span className="text-xs font-semibold capitalize text-fg/60">{m.label}</span>
+      {rows.length === 0 ? <Empty>{t.none}</Empty> : (
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <section className={card}>
+            <h2 className="font-display mb-3 text-xl font-extrabold">{t.topCars}</h2>
+            <ol className="divide-y divide-fg/10">
+              {best.map(({ car, sum, trips }, i) => (
+                <li key={`${car?.make}${car?.model}${i}`} className="flex items-center gap-4 py-3.5">
+                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-fg/10">
+                    {car?.images?.[0] ? <Image src={car.images[0]} alt="" fill sizes="48px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center text-fg/30"><CarIcon className="h-5 w-5" /></span>}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate font-semibold">{car ? `${car.make} ${car.model}` : "—"}</span>
+                      <span className="font-display shrink-0 font-extrabold text-go">{formatPrice(sum, lang)}</span>
+                    </span>
+                    <span className="block text-sm text-fg/55">{fill(t.rentals, { n: trips })}</span>
+                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-fg/10"><span className="block h-full rounded-full bg-gradient-to-r from-volt-mid to-volt" style={{ width: `${Math.max(6, (sum / best[0].sum) * 100)}%` }} /></span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <section className={card}>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-extrabold">{t.recent}</h2>
+              {!all && rows.length > RECENT ? <button type="button" onClick={() => setAll(true)} className="shrink-0 whitespace-nowrap text-sm font-semibold text-volt-soft hover:underline">{fill(t.showAll, { n: rows.length })}</button> : null}
+            </div>
+            {groups.map((g) => (
+              <div key={g.key}>
+                <p className="mt-5 flex items-baseline justify-between gap-4 border-b border-fg/10 pb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-fg/55">{monthName(g.key, "long")}</span>
+                  <span className="font-display text-sm font-extrabold text-go">+{formatPrice(sumFor(g.key), lang)}</span>
+                </p>
+                <ul>
+                  {g.list.map((r) => {
+                    const date = new Date(r.date_to);
+                    return (
+                      <li key={r.id}>
+                        <Link href={`/${lang}/dashboard/bookings/${r.id}`} className="flex items-center gap-4 py-2.5 transition-colors hover:text-volt-soft">
+                          <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-fg/[0.06]">
+                            <span className="text-[10px] font-bold uppercase leading-none tracking-wider text-fg/55">{date.toLocaleDateString(locale, { month: "short" })}</span>
+                            <span className="font-display mt-1 text-xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{r.car ? `${r.car.make} ${r.car.model}` : "—"}</span>
+                            <span className="block truncate text-sm text-fg/55">{r.customer?.name ?? dict.dash.bookings.unknownCustomer}</span>
+                          </span>
+                          <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(r.total_price, lang)}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             ))}
-          </div>
-          <p className="mt-4 text-xs text-fg/45">{t.lastMonth}: {formatPrice(lastMonth, lang)}</p>
-        </Card>
-
-        <section>
-          <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-fg/60">{t.recent}</h2>
-          {rows.length === 0 ? <Empty>{t.none}</Empty> : (
-            <div className="glass divide-y divide-fg/10 rounded-[2rem] px-5">
-              {rows.slice(0, 7).map((r) => (
-                <Link key={r.id} href={`/${lang}/dashboard/bookings/${r.id}`} className="flex items-center justify-between gap-3 py-4 transition-colors hover:text-volt-soft">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{r.car ? `${r.car.make} ${r.car.model}` : "—"}</span>
-                    <span className="block text-xs text-fg/50">{shortDate(r.date_from, lang)} → {shortDate(r.date_to, lang)}</span>
-                  </span>
-                  <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(r.total_price, lang)}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }

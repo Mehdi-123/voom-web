@@ -54,8 +54,14 @@ export const ChevronsLeftIcon = ({ className = "" }: { className?: string }) => 
 export const CoinsIcon = ({ className = "" }: { className?: string }) => (
   <svg {...base} className={className} aria-hidden><circle cx="9" cy="9" r="6" /><path d="M15 6.3A6 6 0 0121 12a6 6 0 01-8 5.6M9 6.5v5M7 8.5h3" /></svg>
 );
-export const StarIcon = ({ className = "", filled = false }: { className?: string; filled?: boolean }) => (
-  <svg {...base} fill={filled ? "currentColor" : "none"} className={className} aria-hidden><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>
+const STAR = "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z";
+
+/** A star: empty, filled, or filled on its first half only (mirrored in right-to-left languages, where stars run the other way). */
+export const StarIcon = ({ className = "", filled = false, half = false }: { className?: string; filled?: boolean; half?: boolean }) => (
+  <svg {...base} fill="none" className={`${className} ${half ? "rtl:scale-x-[-1]" : ""}`} aria-hidden>
+    {half ? <><defs><clipPath id="star-first-half"><rect x="0" y="0" width="12" height="24" /></clipPath></defs><path d={STAR} fill="currentColor" stroke="none" clipPath="url(#star-first-half)" /></> : null}
+    <path d={STAR} fill={filled ? "currentColor" : "none"} />
+  </svg>
 );
 
 export const PinIcon = ({ className = "" }: { className?: string }) => (

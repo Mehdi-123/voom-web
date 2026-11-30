@@ -8,14 +8,16 @@ import { fill, formatPrice } from "@/lib/i18n";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
 import { useDash } from "@/components/portal/DashContext";
-import { AlertIcon, ArrowIcon, CarIcon, CheckIcon, PlusIcon } from "@/components/Icons";
+import { AlertIcon, CarIcon, CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "@/components/Icons";
 import AdminOverview from "@/components/portal/AdminOverview";
 import CustomerHome from "@/components/portal/CustomerHome";
-import { CARD_HOVER, Initial, Loading, StatusBadge, longDate, shortDate } from "@/components/portal/dash-ui";
-import { DateRange } from "@/components/portal/BookingCards";
-import { ErrorNote, GhostButton, PrimaryButton } from "@/components/portal/ui";
-import { expireOverdue, isOverdue } from "@/lib/booking-state";
+import { CARD_HOVER, Initial, Loading, StatusBadge, dateLocale, shortDate, timeAgo } from "@/components/portal/dash-ui";
+import { ErrorNote, GhostButton, PrimaryButton, Spinner } from "@/components/portal/ui";
+import { LANES, isDone, laneLabels } from "@/components/portal/BookingsAgenda";
+import { dayRole, dayStart, expireOverdue, isOverdue } from "@/lib/booking-state";
 import ReviewNotice from "@/components/portal/ReviewNotice";
+
+const REQUESTS_OPEN = "voom-requests-open";
 
 export default function DashboardHome() {
   const { role } = useAuth();
@@ -30,6 +32,13 @@ function AgencyOverview() {
   const [bookings, setBookings] = useState<BookingRow[] | null>(null);
   const [fleet, setFleet] = useState<{ total: number; visible: number; photos: string[] } | null>(null);
   const [today] = useState(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); });
+  const [stamp] = useState(() => Date.now());
+  // Whether the requests are unfolded: remembered between visits
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(REQUESTS_OPEN) !== "closed"; } catch { return true; } });
+  const toggle = () => {
+    setOpen(!open);
+    try { localStorage.setItem(REQUESTS_OPEN, open ? "closed" : "open"); } catch { /* the choice is just not remembered */ }
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
@@ -76,163 +85,231 @@ function AgencyOverview() {
   const now = new Date(today);
   const declined = bookings.find((b) => b.id === declining) ?? null;
   // A request past its pickup day can no longer be answered
-  const pending = bookings.filter((b) => b.status === "pending" && !isOverdue(b.status, b.date_from, today));
+  // Oldest first, so the one that waited longest is answered first
+  const pending = bookings.filter((b) => b.status === "pending" && !isOverdue(b.status, b.date_from, today)).sort((x, y) => new Date(x.created_at).getTime() - new Date(y.created_at).getTime());
+  // Who is asking, in a sentence: the first few first names, then how many more
+  const firstNames = pending.slice(0, 3).map((b) => (b.customer?.name ?? t.bookings.unknownCustomer).split(" ")[0]);
+  const names = new Intl.ListFormat(dateLocale(lang), { style: "long", type: "conjunction" }).format(pending.length > 3 ? [...firstNames, fill(o.more, { n: pending.length - 3 })] : firstNames);
   const completed = bookings.filter((b) => b.status === "completed");
   const month = completed
     .filter((b) => { const d = new Date(b.created_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
     .reduce((sum, b) => sum + b.total_price, 0);
-  const total = completed.reduce((sum, b) => sum + b.total_price, 0);
   const key = (d: Date) => d.getFullYear() * 12 + d.getMonth();
   const monthSum = (k: number) => completed.filter((b) => key(new Date(b.created_at)) === k).reduce((sum, b) => sum + b.total_price, 0);
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const k = key(now) - (5 - i);
-    return { k, value: monthSum(k), label: new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString(lang === "ar" ? "ar-MA" : lang === "en" ? "en-GB" : "fr-MA", { month: "short" }) };
-  });
-  const peak = Math.max(...months.map((m) => m.value), 1);
-  const diff = months[5].value - months[4].value;
+  const diff = month - monthSum(key(now) - 1);
 
-  // Next handovers: confirmed bookings still to be picked up, and rentals in progress still to come back
-  const upcoming = [
-    ...bookings.filter((b) => b.status === "confirmed" && new Date(b.date_from).getTime() >= today).map((b) => ({ b, kind: "pickup" as const, at: b.date_from })),
-    ...bookings.filter((b) => b.status === "active").map((b) => ({ b, kind: "return" as const, at: b.date_to })),
-  ].sort((x, y) => new Date(x.at).getTime() - new Date(y.at).getTime()).slice(0, 6);
-  // One heading per day, with what happens that day under it
-  const dayLabel = (at: string) => {
-    const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - today) / 86_400_000);
-    return days <= 0 ? o.today : days === 1 ? o.tomorrow : longDate(at, lang);
+  // Today at a glance: what waits for an answer, what still goes out, what still comes back, and the cars away right now
+  const todays = bookings.flatMap((b) => { const role = dayRole(b.status, b.date_from, b.date_to, today, today); return role ? [{ b, role }] : []; });
+  const left = (role: "pickup" | "return") => todays.filter((i) => i.role === role && !isDone(role, i.b.status)).length;
+  const labels = laneLabels(t.bookings);
+  // One line of context under each number
+  const total = (role: "pickup" | "return") => todays.filter((i) => i.role === role).length;
+  const progress = (role: "pickup" | "return", none: string, all: string, partly: string, waiting: string) => {
+    const n = total(role), remaining = left(role);
+    return n === 0 ? none : remaining === n ? waiting : remaining === 0 ? all : fill(partly, { n: n - remaining });
   };
-  const timeline = upcoming.reduce<{ label: string; items: typeof upcoming }[]>((days, item) => {
-    const label = dayLabel(item.at);
-    const last = days[days.length - 1];
-    if (last?.label === label) last.items.push(item); else days.push({ label, items: [item] });
-    return days;
-  }, []);
+  const nextBack = bookings.filter((b) => b.status === "active" && dayStart(b.date_to) >= today).sort((x, y) => dayStart(x.date_to) - dayStart(y.date_to))[0];
+  const activeNow = bookings.filter((b) => b.status === "active").length;
+  const tiles = [
+    { label: labels.request, value: pending.length, dot: "bg-warn", note: pending.length === 0 ? o.nothingWaiting : fill(o.oldestSent, { when: timeAgo(pending[0].created_at, lang, stamp) }) },
+    { label: labels.pickup, value: left("pickup"), dot: "bg-go", note: progress("pickup", o.noneToday, o.allHanded, o.handedOver, o.stillToHand) },
+    { label: labels.return, value: left("return"), dot: "bg-info", note: progress("return", o.noneToday, o.allBack, o.backAlready, o.stillOut) },
+    { label: o.active, value: activeNow, dot: "bg-white/60", note: nextBack ? fill(o.nextReturn, { date: shortDate(nextBack.date_to, lang) }) : o.noneOut },
+  ];
+  // How much of today's handing over and taking back is already done
+  const handoversTotal = total("pickup") + total("return");
+  const handoversDone = todays.filter((i) => (i.role === "pickup" || i.role === "return") && isDone(i.role, i.b.status)).length;
+  const hour = new Date(stamp).getHours();
+  const greeting = hour < 12 ? o.greetMorning : hour < 18 ? o.greetAfternoon : o.greetEvening;
+  // The cars that leave and come back today, pickups first
+  const handovers = ["pickup", "return"].flatMap((role) => todays.filter((i) => i.role === role));
+  // What comes next after today: cars still to be picked up, and rentals still to come back, soonest first
+  const next = [
+    ...bookings.filter((b) => b.status === "confirmed" && dayStart(b.date_from) > today).map((b) => ({ b, role: "pickup" as const, at: b.date_from })),
+    ...bookings.filter((b) => b.status === "active" && dayStart(b.date_to) > today).map((b) => ({ b, role: "return" as const, at: b.date_to })),
+  ].sort((x, y) => dayStart(x.at) - dayStart(y.at)).slice(0, 6);
+  const cover = fleet?.photos[0];
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-5">
-        <div className="flex min-w-0 items-center gap-5">
-          <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-fg/5 sm:h-20 sm:w-20">
-            {agency.logo_url ? <Image src={agency.logo_url} alt="" fill sizes="80px" className="object-cover" /> : <Initial name={agency.name} className="h-full w-full !rounded-2xl text-3xl" />}
+      {/* Who this is, and the way to add a car */}
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+          <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-fg/5 sm:h-16 sm:w-16">
+            {agency.logo_url ? <Image src={agency.logo_url} alt="" fill sizes="64px" className="object-cover" /> : <Initial name={agency.name} className="h-full w-full !rounded-2xl text-3xl" />}
           </span>
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-fg/50">{o.eyebrow}</p>
-            <h1 className="font-display mt-1 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{agency.name}</h1>
+            <h1 className="font-display mt-0.5 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{agency.name}</h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg/60">
               <span>{agency.city}</span>
               <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
             </p>
           </div>
         </div>
-        <Link href={`/${lang}/dashboard/fleet/new`} className="inline-flex items-center gap-2 on-volt rounded-full bg-volt px-6 py-3 font-bold text-white shadow-lg shadow-volt/30 transition-colors hover:bg-volt-soft"><PlusIcon className="h-5 w-5" /> {o.addCar}</Link>
-      </div>
+        <Link href={`/${lang}/dashboard/fleet/new`} className="inline-flex items-center gap-2 on-volt rounded-full bg-volt px-6 py-3 font-bold text-white transition-colors hover:bg-volt-soft"><PlusIcon className="h-5 w-5" /> {o.addCar}</Link>
+      </header>
+
+      {/* The day in four big numbers */}
+      <section className="on-volt relative isolate mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-4 shadow-xl shadow-volt/15 sm:p-5">
+        {cover ? <Image src={cover} alt="" fill sizes="1400px" priority className="-z-20 scale-110 object-cover blur-[5px]" /> : null}
+        <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-br from-volt-deep/95 via-volt-deep/85 to-volt-mid/75" />
+        <span aria-hidden className="glow-blob absolute -end-24 -top-24 -z-10 h-96 w-96" />
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{greeting}</h2>
+            <p className="mt-0.5 text-sm text-white/75">{new Date(today).toLocaleDateString(dateLocale(lang), { weekday: "long", day: "numeric", month: "long" })} · {handoversTotal === 0 ? o.handoversNone : fill(o.handoversCount, { n: handoversTotal })}</p>
+          </div>
+          {handoversTotal > 0 ? (
+            <div className="w-full max-w-xs min-w-[14rem] sm:w-auto sm:flex-1">
+              <p className="mb-2 flex justify-between gap-3 text-sm font-bold"><span>{o.handoversLabel}</span><span>{fill(o.handoversDone, { done: handoversDone, total: handoversTotal })}</span></p>
+              <div role="progressbar" aria-label={o.handoversLabel} aria-valuemin={0} aria-valuemax={handoversTotal} aria-valuenow={handoversDone} className="h-2.5 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${(handoversDone / handoversTotal) * 100}%` }} /></div>
+            </div>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {tiles.map((tile) => (
+            <Link key={tile.label} href={`/${lang}/dashboard/bookings`} className="rounded-2xl bg-white/10 p-4 backdrop-blur-md transition-transform hover:-translate-y-0.5 hover:bg-white/15">
+              <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><span aria-hidden className={`h-2 w-2 rounded-full ${tile.dot}`} />{tile.label}</p>
+              <p className={`font-display mt-2 text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${tile.value === 0 ? "opacity-40" : ""}`}>{tile.value}</p>
+              <p className="mt-1.5 text-xs text-white/70">{tile.note}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {agency.approval_status === "pending" ? <ReviewNotice title={o.reviewTitle} text={o.reviewBanner} steps={o.reviewSteps} /> : null}
 
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="space-y-12">
-          {/* What needs an answer: one list, one line per request */}
-          <section>
-            <div className="mb-4 flex items-center justify-between gap-4">
-              <h2 className="font-display flex items-center gap-3 text-2xl font-extrabold">
-                {o.needsAnswer}
-                {pending.length > 0 ? <span className="rounded-full bg-warn px-2.5 py-0.5 text-sm font-bold text-white">{pending.length}</span> : null}
-              </h2>
-              <Link href={`/${lang}/dashboard/bookings`} className="text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
-            </div>
-            {answerError ? <div className="mb-4"><ErrorNote>{answerError}</ErrorNote></div> : null}
-            {pending.length === 0 ? (
-              <div className="flex items-center gap-4 rounded-3xl border border-fg/10 bg-night p-6">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-go/15 text-go"><CheckIcon className="h-5 w-5" /></span>
-                <p className="font-semibold text-fg/70">{o.none}</p>
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="space-y-8">
+          {/* Requests waiting: a slim bar with who is asking, and the requests unfold under it */}
+          {pending.length === 0 ? (
+            <section className="flex items-center gap-4 rounded-3xl border border-fg/10 bg-night p-4 sm:p-5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-go text-page"><CheckIcon className="h-5 w-5" /></span>
+              <div>
+                <p className="font-bold">{o.noneTitle}</p>
+                <p className="text-sm text-fg/60">{o.noneHint}</p>
               </div>
+            </section>
+          ) : (
+            <section className="rounded-3xl border border-fg/10 bg-night">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5">
+                <span aria-hidden className="flex shrink-0 ps-2.5">
+                  {pending.slice(0, 4).map((b) => <Initial key={b.id} name={b.customer?.name} src={b.customer?.avatar_url} className="-ms-2.5 h-10 w-10 text-sm ring-2 ring-night" />)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-lg font-extrabold leading-tight">{pending.length === 1 ? o.waitingOne : fill(o.waitingCount, { n: pending.length })}</h2>
+                  <p className="truncate text-sm text-fg/60">{names}</p>
+                </div>
+                <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-fg px-4 text-sm font-bold text-page transition-opacity hover:opacity-90 max-[480px]:w-full max-[480px]:justify-center">
+                  {open ? o.hide : o.review}<ChevronDownIcon className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+                </button>
+              </div>
+              {answerError ? <div className="px-4 pb-3 sm:px-5"><ErrorNote>{answerError}</ErrorNote></div> : null}
+              {/* The requests slide open and shut; shut, they leave the tab order too */}
+              <div className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+                <div className={`min-h-0 overflow-hidden transition-opacity duration-300 motion-reduce:transition-none ${open ? "opacity-100 delay-100" : "opacity-0"}`} inert={!open}>
+                  <div className="border-t border-fg/10 px-3 pb-3 pt-1.5 sm:px-4">
+                    <ul className="max-h-[29rem] overflow-y-auto">
+                      {pending.slice(0, 6).map((b) => (
+                        <li key={b.id} className="relative flex items-center gap-3 py-3 not-last:after:absolute not-last:after:bottom-0 not-last:after:end-0 not-last:after:start-[4.75rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
+                          <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-volt-soft">
+                            <span className="relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-fg/10 text-fg/30">
+                              {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="64px" className="object-cover" /> : <CarIcon className="h-5 w-5" />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                              <span className="block truncate text-sm text-fg/55">{[b.car ? `${b.car.make} ${b.car.model}` : "", `${shortDate(b.date_from, lang)} → ${shortDate(b.date_to, lang)}`, formatPrice(b.total_price, lang)].filter(Boolean).join(" · ")}</span>
+                              <span className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-warn"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" />{fill(o.sentAgo, { when: timeAgo(b.created_at, lang, stamp) })}</span>
+                            </span>
+                          </Link>
+                          <button type="button" onClick={() => answer(b, true)} disabled={busy === b.id} aria-label={`${t.bookings.accept}: ${b.customer?.name ?? ""}`} title={t.bookings.accept} className="on-volt flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-volt transition-colors hover:bg-volt-soft disabled:opacity-50">{busy === b.id ? <Spinner className="h-4 w-4" /> : <CheckIcon className="h-[18px] w-[18px]" />}</button>
+                          <button type="button" onClick={() => setDeclining(b.id)} disabled={busy === b.id} aria-label={`${t.bookings.decline}: ${b.customer?.name ?? ""}`} title={t.bookings.decline} className="on-volt flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e5482a] transition-colors hover:bg-[#f0563a] disabled:opacity-50"><CloseIcon className="h-[18px] w-[18px]" /></button>
+                        </li>
+                      ))}
+                    </ul>
+                    {pending.length > 6 ? <Link href={`/${lang}/dashboard/bookings`} className="mt-1 block py-2 text-center text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link> : null}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Who comes and who goes today, as the cars themselves */}
+          {handovers.length > 0 ? (
+            <section>
+              <h2 className="font-display mb-4 text-2xl font-extrabold">{o.today}</h2>
+              <ul className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+                {handovers.map(({ b, role }) => {
+                  const lane = LANES.find((l) => l.role === role)!;
+                  const finished = isDone(role, b.status);
+                  return (
+                    <li key={b.id}>
+                      <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`group relative isolate flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-4 text-white ${finished ? "opacity-60" : ""}`}>
+                        {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="(min-width: 1280px) 22vw, (min-width: 640px) 35vw, 100vw" className="-z-10 object-cover transition-transform duration-700 group-hover:scale-105" /> : null}
+                        <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/15 to-black/10" />
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-ink"><span aria-hidden className={`h-2 w-2 rounded-full ${lane.dot}`} />{role === "pickup" ? o.pickupLabel : o.returnLabel}</span>
+                          {finished ? <span className="flex h-7 w-7 items-center justify-center rounded-full bg-go text-white"><CheckIcon className="h-4 w-4" /></span> : null}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-display text-lg font-extrabold leading-tight">{b.car ? `${b.car.make} ${b.car.model}` : "—"}</span>
+                          <span className="block truncate text-sm text-white/80">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        {/* The money and the fleet */}
+        <aside className="space-y-6">
+          {/* What comes next, soonest first */}
+          <section className="rounded-3xl border border-fg/10 bg-night p-5 sm:p-6">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-extrabold">{o.upcomingTitle}</h2>
+              <Link href={`/${lang}/dashboard/bookings`} className="shrink-0 whitespace-nowrap text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
+            </div>
+            {next.length === 0 ? (
+              <p className="py-4 text-center text-sm text-fg/55">{o.noUpcoming}</p>
             ) : (
-              <ul className="divide-y divide-fg/10 overflow-hidden rounded-3xl border border-warn/40 bg-night">
-                {pending.slice(0, 5).map((b) => (
-                  <li key={b.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 p-4 sm:p-5">
-                    <Initial name={b.customer?.name} src={b.customer?.avatar_url} className="h-12 w-12 text-lg" />
-                    <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="min-w-[12rem] flex-1 hover:text-volt-soft">
-                      <span className="flex items-baseline justify-between gap-3">
-                        <span className="truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
-                        <span className="font-display shrink-0 text-lg font-extrabold">{formatPrice(b.total_price, lang)}</span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
-                      <span className="mt-1.5 block"><DateRange from={b.date_from} to={b.date_to} days={b.total_days} lang={lang} dayLabel={t.common.day} daysLabel={t.common.days} /></span>
-                    </Link>
-                    <div className="flex w-full gap-2 sm:w-auto">
-                      <PrimaryButton type="button" loading={busy === b.id} onClick={() => answer(b, true)} className="!h-10 !flex-1 !px-6 !text-sm sm:!w-auto">{t.bookings.accept}</PrimaryButton>
-                      <PrimaryButton type="button" danger onClick={() => setDeclining(b.id)} className="!h-10 !flex-1 !px-5 !text-sm sm:!w-auto sm:!flex-none">{t.bookings.decline}</PrimaryButton>
-                    </div>
-                  </li>
-                ))}
+              <ul>
+                {next.map(({ b, role, at }, i) => {
+                  const lane = LANES.find((l) => l.role === role)!;
+                  const newDay = i === 0 || dayStart(next[i - 1].at) !== dayStart(at);
+                  const date = new Date(at);
+                  return (
+                    <li key={`${b.id}-${role}`}>
+                      <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`flex items-center gap-4 py-2.5 transition-colors hover:text-volt-soft ${newDay && i > 0 ? "mt-2 border-t border-fg/10 pt-4" : ""}`}>
+                        <span className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl ${newDay ? "bg-fg/[0.06]" : "invisible"}`}>
+                          <span className="text-[10px] font-bold uppercase leading-none tracking-wider text-fg/55">{date.toLocaleDateString(dateLocale(lang), { weekday: "short" })}</span>
+                          <span className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                          <span className="block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${lane.chip} ${lane.tone}`}>{role === "pickup" ? o.pickupLabel : o.returnLabel}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
 
-          {/* The days ahead, as a timeline */}
-          <section>
-            <h2 className="font-display mb-5 text-2xl font-extrabold">{o.upcomingTitle}</h2>
-            {timeline.length === 0 ? (
-              <p className="rounded-3xl border border-dashed border-fg/15 p-8 text-center text-sm text-fg/55">{o.noUpcoming}</p>
-            ) : (
-              <ol className="ms-2 border-s border-fg/15">
-                {timeline.map((day) => (
-                  <li key={day.label} className="relative pb-7 ps-7 last:pb-0">
-                    <span aria-hidden className="absolute -start-[6px] top-1 h-3 w-3 rounded-full bg-volt ring-4 ring-page" />
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-fg/60">{day.label}</h3>
-                    <ul className="mt-3 space-y-2">
-                      {day.items.map(({ b, kind }) => (
-                        <li key={`${b.id}-${kind}`}>
-                          <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`flex items-center gap-4 rounded-2xl border border-fg/10 bg-night px-4 py-3 ${CARD_HOVER}`}>
-                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${kind === "pickup" ? "bg-go/15 text-go" : "bg-warn/15 text-warn"}`}>
-                              <ArrowIcon className={`h-4 w-4 ${kind === "pickup" ? "-rotate-45" : "rotate-[135deg]"} rtl:scale-x-[-1]`} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-semibold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
-                              <span className="block truncate text-sm text-fg/55">{b.car ? `${b.car.make} ${b.car.model}` : ""}</span>
-                            </span>
-                            <span className={`shrink-0 text-xs font-bold ${kind === "pickup" ? "text-go" : "text-warn"}`}>{kind === "pickup" ? o.pickupLabel : o.returnLabel}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        </div>
-
-        {/* The money and the fleet: the one coloured block of the page, and a quiet card under it */}
-        <aside className="space-y-6">
-          <section className="on-volt overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-6 shadow-xl shadow-volt/15 sm:p-7">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-white/70">{o.month}</p>
-              <Link href={`/${lang}/dashboard/earnings`} className="text-xs font-bold text-white/80 hover:text-white">{t.common.seeAll} <span aria-hidden className="inline-block rtl:rotate-180">→</span></Link>
+          {/* The month in one line: the details are on the Earnings page */}
+          <Link href={`/${lang}/dashboard/earnings`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-bold">{o.month}</h2>
+              <span aria-hidden className="text-fg/40 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
             </div>
-            <p className="font-display mt-2 whitespace-nowrap text-[clamp(2rem,3.4vw,2.75rem)] font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
-            {diff === 0 ? null : <p className="mt-2 text-xs font-bold text-white/80">{fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
-
-            <div className="mt-6 flex h-28 items-end gap-2.5" aria-hidden>
-              {months.map((m, i) => (
-                <div key={m.k} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={formatPrice(m.value, lang)}>
-                  <span className={`w-full rounded-t-md ${i === 5 ? "bg-white" : "bg-white/30"}`} style={{ height: `${Math.max(m.value > 0 ? 8 : 3, (m.value / peak) * 100)}%` }} />
-                  <span className="text-[10px] font-semibold capitalize text-white/70">{m.label}</span>
-                </div>
-              ))}
-            </div>
-
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-white/20 pt-5">
-              <div>
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-white/70">{o.active}</dt>
-                <dd className="font-display mt-1 text-2xl font-extrabold leading-none">{bookings.filter((b) => b.status === "active").length}</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-bold uppercase tracking-wider text-white/70">{o.total}</dt>
-                <dd className="font-display mt-1 whitespace-nowrap text-2xl font-extrabold leading-none">{formatPrice(total, lang)}</dd>
-              </div>
-            </dl>
-          </section>
+            <p className="font-display mt-3 whitespace-nowrap text-3xl font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
+            {diff === 0 ? null : <p className={`mt-2.5 text-sm font-semibold ${diff > 0 ? "text-go" : "text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
+          </Link>
 
           <Link href={`/${lang}/dashboard/fleet`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
             <div className="flex items-center justify-between gap-3">

@@ -63,7 +63,7 @@ export default function FleetList() {
     <>
       <PageHeader
         title={t.fleet.title}
-        action={<Link href={`/${lang}/dashboard/fleet/new`} className="inline-flex items-center gap-2 on-volt rounded-full bg-volt px-6 py-3 font-bold text-white shadow-lg shadow-volt/30 transition-colors hover:bg-volt-soft"><PlusIcon className="h-5 w-5" /> {t.fleet.add}</Link>}
+        action={<Link href={`/${lang}/dashboard/fleet/new`} className="inline-flex items-center gap-2 on-volt rounded-full bg-volt px-6 py-3 font-bold text-white transition-colors hover:bg-volt-soft"><PlusIcon className="h-5 w-5" /> {t.fleet.add}</Link>}
       />
       {agency?.approval_status === "pending" ? <p className="mb-6 text-sm text-fg/60">{t.fleet.reviewNote}</p> : null}
       {error ? <div className="mb-6"><ErrorNote>{error}</ErrorNote></div> : null}

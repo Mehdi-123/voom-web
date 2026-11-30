@@ -34,3 +34,14 @@ export function todayRole(status: string, dateFrom: string, dateTo: string, toda
   if (status === "active") return to === today ? "return" : "ongoing";
   return from === today ? "pickup" : to === today ? "return" : "ongoing";
 }
+
+export type DayRole = "request" | "pickup" | "return" | "ongoing";
+
+/** What a booking is on any given day, for the agenda: a request to answer, the car going out, coming back, or away on a rental. Cancelled and expired ones are not part of the day. */
+export function dayRole(status: string, dateFrom: string, dateTo: string, day: number, today: number): DayRole | null {
+  if (isOverdue(status, dateFrom, today) || !["pending", "confirmed", "active", "completed"].includes(status)) return null;
+  const from = dayStart(dateFrom), to = dayStart(dateTo);
+  if (day < from || day > to) return null;
+  if (status === "pending") return from === day ? "request" : null;
+  return from === day ? "pickup" : to === day ? "return" : "ongoing";
+}

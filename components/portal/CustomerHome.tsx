@@ -5,12 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
-import { CalendarIcon, CarIcon, CheckIcon } from "@/components/Icons";
+import { CarIcon, CheckIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { Initial, Loading, shortDate } from "./dash-ui";
+import { Initial, Loading, dateLocale } from "./dash-ui";
 import IdentityCard from "./IdentityCard";
-import { BookingCard } from "./BookingCards";
+import { TripCard, TripTile } from "./BookingCards";
 import { expireOverdue, isOverdue, shownStatus } from "@/lib/booking-state";
 
 type Row = {
@@ -49,8 +49,12 @@ export default function CustomerHome() {
   const soonest = (status: string) => rows.filter((r) => r.status === status && new Date(r.date_to).getTime() >= today && !isOverdue(r.status, r.date_from, today))
     .sort((a, b) => new Date(a.date_from).getTime() - new Date(b.date_from).getTime())[0];
   const trip = rows.find((r) => r.status === "active") ?? soonest("confirmed") ?? soonest("pending");
-  const until = trip ? Math.round((new Date(trip.date_from).setHours(0, 0, 0, 0) - today) / DAY) : 0;
-  const when = !trip ? "" : trip.status === "active" ? m.ongoing : until <= 0 ? m.todayLabel : until === 1 ? m.tomorrow : fill(m.inDays, { n: until });
+  const untilStart = (r: Row) => Math.round((new Date(r.date_from).setHours(0, 0, 0, 0) - today) / DAY);
+  const startsIn = (r: Row) => { const n = untilStart(r); return n <= 0 ? m.todayLabel : n === 1 ? m.tomorrow : fill(m.inDays, { n }); };
+  const locale = dateLocale(lang);
+  // The countdown as a big number when it is a few days away, a word when it is close: days to the pickup, or to the return once the rental is under way
+  const daysLeft = !trip ? 0 : Math.round(((trip.status === "active" ? new Date(trip.date_to) : new Date(trip.date_from)).setHours(0, 0, 0, 0) - today) / DAY);
+  const countdown = daysLeft >= 2 ? <><span className="text-4xl sm:text-6xl">{daysLeft}</span> <span className="text-sm font-bold">{m.daysToGo}</span></> : daysLeft === 1 ? m.tomorrow : m.todayLabel;
   const completed = rows.filter((r) => kind(r) === "completed");
   const spent = completed.reduce((sum, r) => sum + r.total_price, 0);
   const figures: [string, string][] = [[m.statBookings, String(rows.length)], [m.statCompleted, String(completed.length)], [m.statSpent, formatPrice(spent, lang)]];
@@ -71,46 +75,53 @@ export default function CustomerHome() {
             ) : null}
           </div>
         </div>
-        <Link href={`/${lang}#download`} className="on-volt rounded-full bg-volt px-6 py-3 font-bold text-white shadow-lg shadow-volt/30 transition-colors hover:bg-volt-soft">{m.getApp}</Link>
+        <Link href={`/${lang}#download`} className="on-volt rounded-full bg-volt px-6 py-3 font-bold text-white transition-colors hover:bg-volt-soft">{m.getApp}</Link>
       </div>
 
       {identity && (identity.status === "none" || identity.status === "rejected") ? <div className="mb-4"><IdentityCard /></div> : null}
 
-      {/* The next trip */}
+      {/* The next trip, as a boarding pass over the car */}
       {trip ? (
-        <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="on-volt group relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15 sm:min-h-44 sm:p-6">
-          {photo ? <Image src={photo} alt="" fill sizes="(min-width: 1024px) 70vw, 100vw" className="-z-10 object-cover" /> : null}
-          <span aria-hidden className={`absolute inset-0 -z-10 ${photo ? "bg-black/55 backdrop-blur-[3px]" : "bg-black/20"}`} />
-          <div className="flex items-center justify-between gap-3">
-            <span className="truncate text-[11px] font-bold uppercase tracking-wider text-white/75">{trip.status === "pending" ? m.nextPending : m.nextTitle}</span>
-            <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-ink">{when}</span>
-          </div>
-          <div className="min-w-0">
-            <h2 className="font-display truncate text-xl font-extrabold leading-tight tracking-tight">{trip.cars ? `${trip.cars.make} ${trip.cars.model}` : "—"}</h2>
-            <p className="mt-0.5 truncate text-xs text-white/70">{trip.cars?.agencies?.name}</p>
-            <p className="mt-3 flex items-center justify-between gap-2 text-sm font-semibold">
-              <span className="flex items-center gap-1.5"><CalendarIcon className="h-4 w-4" /> {shortDate(trip.date_from, lang)} → {shortDate(trip.date_to, lang)}</span>
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px]">{trip.status === "pending" ? m.waiting : t.status[trip.status as keyof typeof t.status]}</span>
-            </p>
+        <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="on-volt group relative isolate flex min-h-[27rem] flex-col justify-between gap-10 overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-volt-deep to-volt-mid p-6 shadow-2xl shadow-volt/20 sm:min-h-[32rem] sm:p-10">
+          {photo ? <Image src={photo} alt="" fill sizes="(min-width: 1536px) 1400px, 100vw" priority className="-z-10 object-cover transition-transform duration-1000 group-hover:scale-105" /> : null}
+          <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/30 to-black/35" />
+          <span className="text-xs font-bold uppercase tracking-wider text-white/80">{trip.status === "pending" ? m.nextPending : m.nextTitle}</span>
+          <div>
+            <h2 className="font-display text-balance text-5xl font-extrabold leading-[0.95] tracking-tight sm:text-7xl">{trip.cars ? `${trip.cars.make} ${trip.cars.model}` : "—"}</h2>
+            <p className="mt-3 text-lg text-white/80">{trip.cars?.agencies?.name}</p>
+            <dl className="mt-8 grid grid-cols-3 divide-x divide-white/20 rounded-3xl bg-white/12 backdrop-blur-xl rtl:divide-x-reverse">
+              {[[t.bookings.pickupDay, trip.date_from], [t.bookings.returnDay, trip.date_to]].map(([label, iso]) => (
+                <div key={label} className="min-w-0 px-4 py-4 sm:px-6">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-white/70">{label}</dt>
+                  <dd className="mt-1"><span className="font-display text-4xl font-extrabold leading-none sm:text-5xl">{new Date(iso).getDate()}</span> <span className="text-sm font-semibold capitalize text-white/80">{new Date(iso).toLocaleDateString(locale, { month: "short" })}</span></dd>
+                </div>
+              ))}
+              <div className="min-w-0 bg-white px-4 py-4 text-ink sm:px-6 [border-radius:0_1.5rem_1.5rem_0] rtl:[border-radius:1.5rem_0_0_1.5rem]">
+                <dt className="text-[11px] font-bold uppercase tracking-wider text-ink/60">{t.status[trip.status as keyof typeof t.status]}</dt>
+                <dd className="mt-1 font-display text-2xl font-extrabold leading-tight sm:text-4xl">{countdown}</dd>
+              </div>
+            </dl>
           </div>
         </Link>
       ) : (
-        <div className="glass flex flex-col justify-between gap-4 rounded-3xl p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><CarIcon className="h-5 w-5" /></span>
-            <h2 className="font-bold leading-tight">{m.noTripTitle}</h2>
+        <div className="flex flex-col justify-between gap-4 rounded-3xl border border-fg/10 bg-night p-6 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><CarIcon className="h-6 w-6" /></span>
+            <div>
+              <h2 className="font-bold leading-tight">{m.noTripTitle}</h2>
+              <p className="mt-1 text-sm text-fg/60">{m.noTripText}</p>
+            </div>
           </div>
-          <p className="text-sm text-fg/60">{m.noTripText}</p>
-          <Link href={`/${lang}/cars`} className="self-start rounded-full border border-fg/15 px-5 py-2 text-sm font-bold transition-colors hover:bg-fg/10">{m.browseCars}</Link>
+          <Link href={`/${lang}/cars`} className="self-start rounded-full border border-fg/15 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-fg/10 sm:self-auto">{m.browseCars}</Link>
         </div>
       )}
 
-      {/* The figures, as one strip */}
-      <dl className="mt-4 grid grid-cols-3 divide-fg/10 rounded-3xl border border-fg/10 bg-night sm:divide-x rtl:sm:divide-x-reverse">
-        {figures.map(([label, value], i) => (
-          <div key={label} className={`px-4 py-4 sm:px-6 sm:py-5 ${i > 0 ? "border-s border-fg/10 sm:border-s-0" : ""}`}>
-            <dt className="text-[11px] font-bold uppercase leading-tight tracking-wider text-fg/55">{label}</dt>
-            <dd className="font-display mt-1.5 text-2xl font-extrabold leading-none tracking-tight sm:text-3xl">{value}</dd>
+      {/* The figures, big and bare */}
+      <dl className="mt-10 flex flex-wrap gap-x-14 gap-y-6">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs font-bold uppercase tracking-wider text-fg/55">{label}</dt>
+            <dd className="font-display mt-1.5 whitespace-nowrap text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">{value}</dd>
           </div>
         ))}
       </dl>
@@ -132,32 +143,59 @@ export default function CustomerHome() {
           <p className="mx-auto mt-2 max-w-md text-sm text-fg/55">{m.emptyHint}</p>
         </div>
       ) : (
-        // Everything still ahead first, then what is over
-        [[m.upcomingTitle, ahead], [m.pastTitle, over]].filter(([, list]) => (list as Row[]).length > 0).map(([title, list]) => (
-          <section key={title as string} className="mb-8">
-            {filter === "all" ? <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/55">{title as string}</h3> : null}
-            <div className="space-y-3">
-              {(list as Row[]).map((b) => {
-                const status = shownStatus(b.status, b.date_from, today);
-                return (
-                  <BookingCard
-                    key={b.id}
-                    href={`/${lang}/dashboard/bookings/${b.id}`}
-                    photo={b.cars?.images?.[0]}
-                    title={b.cars ? `${b.cars.make} ${b.cars.model} ${b.cars.year}` : "—"}
-                    subtitle={b.cars?.agencies?.name ?? ""}
-                    dates={{ from: b.date_from, to: b.date_to, days: b.total_days, dayLabel: t.common.day, daysLabel: t.common.days }}
-                    price={b.total_price}
-                    lang={lang}
-                    status={status}
-                    statusLabel={status === "expired" ? t.bookings.expired : t.status[b.status as keyof typeof t.status]}
-                    muted={["completed", "cancelled", "expired", "no_show"].includes(status)}
-                  />
-                );
-              })}
-            </div>
-          </section>
-        ))
+        // Everything still ahead first, as photo cards, then what is over, as quiet lines
+        <div className="space-y-10">
+          {ahead.length > 0 ? (
+            <section>
+              {filter === "all" ? <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/55">{m.upcomingTitle}</h3> : null}
+              <div className="grid gap-5 lg:grid-cols-2">
+                {ahead.map((b) => {
+                  const status = shownStatus(b.status, b.date_from, today);
+                  return (
+                    <TripCard
+                      key={b.id}
+                      href={`/${lang}/dashboard/bookings/${b.id}`}
+                      photo={b.cars?.images?.[0]}
+                      title={b.cars ? `${b.cars.make} ${b.cars.model} ${b.cars.year}` : "—"}
+                      subtitle={b.cars?.agencies?.name ?? ""}
+                      dates={{ from: b.date_from, to: b.date_to, days: b.total_days, dayLabel: t.common.day, daysLabel: t.common.days }}
+                      price={b.total_price}
+                      lang={lang}
+                      status={status}
+                      statusLabel={t.status[b.status as keyof typeof t.status]}
+                      when={b.status === "confirmed" ? startsIn(b) : b.status === "active" ? m.ongoing : undefined}
+                      note={b.status === "pending" ? m.waiting : undefined}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+          {over.length > 0 ? (
+            <section>
+              {filter === "all" ? <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/55">{m.pastTitle}</h3> : null}
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                {over.map((b) => {
+                  const status = shownStatus(b.status, b.date_from, today);
+                  return (
+                    <TripTile
+                      key={b.id}
+                      href={`/${lang}/dashboard/bookings/${b.id}`}
+                      photo={b.cars?.images?.[0]}
+                      title={b.cars ? `${b.cars.make} ${b.cars.model}` : "—"}
+                      from={b.date_from}
+                      to={b.date_to}
+                      price={b.total_price}
+                      lang={lang}
+                      status={status}
+                      statusLabel={status === "expired" ? t.bookings.expired : t.status[b.status as keyof typeof t.status]}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+        </div>
       )}
     </>
   );

@@ -260,7 +260,7 @@ export default function DashboardShell({ lang, dict, children }: { lang: Locale;
             </>
           ) : null}
 
-          <main className={`${soften} transition-[filter] duration-200 mx-auto max-w-6xl px-4 pb-32 pt-10 sm:px-8 lg:pb-16 lg:pt-14`}>{children}</main>
+          <main className={`${soften} transition-[filter] duration-200 mx-auto max-w-[90rem] px-4 pb-32 pt-10 sm:px-6 lg:px-8 lg:pb-16 lg:pt-14`}>{children}</main>
 
           {/* Mobile bottom navigation */}
           {phoneNav.length > 1 ? <nav aria-label={dict.dash.nav.menu} className={`${soften} transition-[filter] duration-200 topbar fixed inset-x-3 bottom-3 z-40 flex justify-around rounded-full p-1.5 shadow-xl shadow-black/20 lg:hidden`}>

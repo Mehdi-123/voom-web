@@ -4,11 +4,11 @@ import { FormEvent, useState } from "react";
 import { sb } from "@/lib/supabase-browser";
 import { PASSWORD_RULES, isStrongPassword } from "@/lib/password";
 import { useDash } from "./DashContext";
-import { ErrorNote, Field, PrimaryButton } from "./ui";
+import { ErrorNote, Field, GhostButton, PrimaryButton } from "./ui";
 import PasswordInput from "./PasswordInput";
 
 /** Change the password: the current one is checked first, like in the app. */
-export default function PasswordForm({ email }: { email: string }) {
+export default function PasswordForm({ email, onDone, onCancel }: { email: string; onDone: () => void; onCancel: () => void }) {
   const { dict } = useDash();
   const t = dict.dash;
   const p = t.profile;
@@ -16,12 +16,10 @@ export default function PasswordForm({ email }: { email: string }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setDone(false);
     if (!current) { setError(t.auth.required); return; }
     if (!isStrongPassword(password)) { setError(t.auth.required); return; }
     if (password !== confirm) { setError(p.passwordMismatch); return; }
@@ -32,7 +30,7 @@ export default function PasswordForm({ email }: { email: string }) {
     const { error: err } = await sb.auth.updateUser({ password });
     setBusy(false);
     if (err) { setError(p.passwordFailed); return; }
-    setCurrent(""); setPassword(""); setConfirm(""); setDone(true);
+    onDone();
   }
 
   const rules = [
@@ -42,11 +40,10 @@ export default function PasswordForm({ email }: { email: string }) {
   ];
 
   return (
-    <form onSubmit={submit} className="glass space-y-6 rounded-3xl p-6">
-      <h2 className="font-bold">{p.security}</h2>
-      <Field label={p.currentPassword}><PasswordInput common={t.common} value={current} onChange={(e) => { setCurrent(e.target.value); setDone(false); }} autoComplete="current-password" /></Field>
+    <form onSubmit={submit} className="space-y-6 border-t border-fg/10 pt-6">
+      <Field label={p.currentPassword}><PasswordInput common={t.common} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
       <Field label={p.newPassword}>
-        <PasswordInput common={t.common} value={password} onChange={(e) => { setPassword(e.target.value); setDone(false); }} autoComplete="new-password" />
+        <PasswordInput common={t.common} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <ul className="mt-4 space-y-2">
           {rules.map((r) => (
             <li key={r.label} className={`flex items-center gap-2 text-sm ${r.ok ? "text-go" : "text-fg/45"}`}>
@@ -56,9 +53,12 @@ export default function PasswordForm({ email }: { email: string }) {
           ))}
         </ul>
       </Field>
-      <Field label={p.confirmPassword}><PasswordInput common={t.common} value={confirm} onChange={(e) => { setConfirm(e.target.value); setDone(false); }} autoComplete="new-password" invalid={!!confirm && confirm !== password} /></Field>
+      <Field label={p.confirmPassword}><PasswordInput common={t.common} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" invalid={!!confirm && confirm !== password} /></Field>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <PrimaryButton type="submit" loading={busy} disabled={!current || !isStrongPassword(password) || password !== confirm} className="sm:w-auto sm:min-w-48">{done ? `✓ ${p.passwordUpdated}` : p.updatePassword}</PrimaryButton>
+      <div className="flex flex-wrap gap-3">
+        <PrimaryButton type="submit" loading={busy} disabled={!current || !isStrongPassword(password) || password !== confirm} className="sm:w-auto sm:min-w-48">{p.updatePassword}</PrimaryButton>
+        <GhostButton type="button" onClick={onCancel} disabled={busy}>{t.common.cancel}</GhostButton>
+      </div>
     </form>
   );
 }
