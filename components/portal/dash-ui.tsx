@@ -147,7 +147,6 @@ export function StarPicker({ value, onChange, label, readOnly }: { value: number
       >
         {[1, 2, 3, 4, 5].map((i) => <StarIcon key={i} filled={shown >= i} half={shown === i - 0.5} className={`h-9 w-9 ${shown >= i - 0.5 ? "" : "text-fg/25"}`} />)}
       </div>
-      <span className="font-display min-w-8 text-xl font-extrabold tabular-nums">{shown || ""}</span>
     </div>
   );
 }

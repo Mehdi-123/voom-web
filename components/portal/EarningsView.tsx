@@ -7,20 +7,24 @@ import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
 import { CarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
-import AreaChart from "./AreaChart";
 import { useDash } from "./DashContext";
 import { Empty, Loading, dateLocale } from "./dash-ui";
 
 type Row = {
-  id: string; car_id: string; total_price: number; created_at: string; date_from: string; date_to: string;
+  id: string; car_id: string; total_price: number; created_at: string;
   car: { make: string; model: string; images: string[] | null } | null; customer: { name: string | null } | null;
 };
+type Period = "month" | "year" | "all";
 
 const monthKey = (d: Date) => d.getFullYear() * 12 + d.getMonth();
-const RECENT = 8;
-const BEST_CARS = 5;
+const RECENT = 6;
+const BEST_CARS = 4;
+/** The colour of each car's slice, then the grey of the rest. */
+const SLICES = ["text-volt", "text-info", "text-go", "text-warn"];
+const RADIUS = 58;
+const CIRCLE = 2 * Math.PI * RADIUS;
 
-/** What the agency earned from completed bookings: this month up front, the year as a curve, the cars that earn most, and every payment by month. */
+/** What the agency earned from completed bookings: the money of a period, which cars bring it in, and every payment. */
 export default function EarningsView() {
   const { agency } = useAuth();
   const { lang, dict } = useDash();
@@ -28,129 +32,147 @@ export default function EarningsView() {
   const locale = dateLocale(lang);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [now] = useState(() => new Date());
+  const [period, setPeriod] = useState<Period>("year");
   const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (!agency) return;
-    sb.from("bookings").select("id, car_id, total_price, created_at, date_from, date_to, car:cars!car_id(make, model, images), customer:profiles!customer_id(name)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
+    sb.from("bookings").select("id, car_id, total_price, created_at, car:cars!car_id(make, model, images), customer:profiles!customer_id(name)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
       .then(({ data }) => setRows((data ?? []) as unknown as Row[]));
   }, [agency]);
 
   if (!rows) return <Loading />;
 
-  const total = rows.reduce((sum, r) => sum + r.total_price, 0);
-  const sumFor = (key: number) => rows.filter((r) => monthKey(new Date(r.created_at)) === key).reduce((sum, r) => sum + r.total_price, 0);
   const current = monthKey(now);
+  const sumFor = (key: number) => rows.filter((r) => monthKey(new Date(r.created_at)) === key).reduce((sum, r) => sum + r.total_price, 0);
   const thisMonth = sumFor(current);
-  const lastMonth = sumFor(current - 1);
-  const avg = rows.length ? Math.round(total / rows.length) : 0;
-  const diff = thisMonth - lastMonth;
-  const monthName = (key: number, style: "short" | "long") => new Date(Math.floor(key / 12), key % 12, 1).toLocaleDateString(locale, style === "short" ? { month: "short" } : { month: "long", year: "numeric" });
-  const months = Array.from({ length: 12 }, (_, i) => { const key = current - (11 - i); return { key, label: monthName(key, "short"), value: sumFor(key) }; });
+  const diff = thisMonth - sumFor(current - 1);
 
-  // The cars that bring in the most
+  // Everything below follows the period chosen
+  const inPeriod = rows.filter((r) => { const k = monthKey(new Date(r.created_at)); return period === "all" || (period === "month" ? k === current : k > current - 12); });
+  const total = inPeriod.reduce((sum, r) => sum + r.total_price, 0);
+  const heading = period === "month" ? dict.dash.earnings.thisMonth : period === "year" ? t.last12 : t.periodAll;
+
+  // The cars that bring in the most, and the share of each
   const byCar = new Map<string, { car: Row["car"]; sum: number; trips: number }>();
-  for (const r of rows) {
+  for (const r of inPeriod) {
     const entry = byCar.get(r.car_id) ?? { car: r.car, sum: 0, trips: 0 };
     entry.sum += r.total_price;
     entry.trips += 1;
     byCar.set(r.car_id, entry);
   }
-  const best = [...byCar.values()].sort((a, b) => b.sum - a.sum).slice(0, BEST_CARS);
+  const ranked = [...byCar.values()].sort((a, b) => b.sum - a.sum);
+  const best = ranked.slice(0, BEST_CARS);
+  const rest = ranked.slice(BEST_CARS).reduce((sum, c) => sum + c.sum, 0);
+  const slices = [...best.map((c) => ({ label: c.car ? `${c.car.make} ${c.car.model}` : "—", sum: c.sum })), ...(rest > 0 ? [{ label: t.otherCars, sum: rest }] : [])];
+  let offset = 0;
 
-  // The latest payments, a heading per month with what that month brought
-  const shown = all ? rows : rows.slice(0, RECENT);
-  const groups = shown.reduce<{ key: number; list: Row[] }[]>((acc, r) => {
-    const key = monthKey(new Date(r.created_at));
-    const last = acc[acc.length - 1];
-    if (last?.key === key) last.list.push(r); else acc.push({ key, list: [r] });
-    return acc;
-  }, []);
-
-  const facts = [[t.allTime, formatPrice(total, lang)], [t.avg, formatPrice(avg, lang)], [t.trips, String(rows.length)], [t.lastMonth, formatPrice(lastMonth, lang)]];
+  const shown = all ? inPeriod : inPeriod.slice(0, RECENT);
+  const periods: [Period, string][] = [["month", t.periodMonth], ["year", t.period12], ["all", t.periodAll]];
   const card = "rounded-3xl border border-fg/10 bg-night p-5 sm:p-6";
 
   return (
     <>
-      {/* The cover: this month, the totals, and the year as a curve */}
-      <section className="on-volt relative isolate mb-8 grid gap-x-8 gap-y-6 overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <span aria-hidden className="glow-blob absolute -end-24 -top-24 -z-10 h-80 w-80" />
-        <div className="lg:col-start-1 lg:row-start-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-white/70">{t.title} · {t.thisMonth}</p>
-          <p className="font-display mt-2 text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-5xl">{formatPrice(thisMonth, lang)}</p>
-          {diff === 0 ? null : (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
-              <span aria-hidden>{diff > 0 ? "↑" : "↓"}</span>{fill(t.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}
-            </p>
-          )}
+      {/* The money of the period, and the period to look at */}
+      <section className={`${card} mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4`}>
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-fg/55">{t.title} · {heading}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="font-display text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-5xl">{formatPrice(total, lang)}</p>
+            {period === "month" && diff !== 0 ? <span className={`rounded-full px-3 py-1 text-xs font-bold ${diff > 0 ? "bg-go/15 text-go" : "bg-danger/15 text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</span> : null}
+          </div>
+          {period !== "month" && thisMonth > 0 ? <p className="mt-2 text-sm text-fg/60">{dict.dash.earnings.thisMonth}: <span className="font-semibold text-fg">{formatPrice(thisMonth, lang)}</span>{diff !== 0 ? <span className={diff > 0 ? "text-go" : "text-danger"}> · {diff > 0 ? "↑" : "↓"} {fill(t.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</span> : null}</p> : null}
         </div>
-        <AreaChart className="text-white lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" height={300} values={months.map((m) => m.value)} labels={months.map((m) => m.label)} format={(v) => formatPrice(v, lang)} summary={t.months} />
-        <dl className="grid grid-cols-2 gap-3 lg:col-start-1 lg:row-start-2">
-          {facts.map(([label, value]) => (
-            <div key={label} className="min-w-0 rounded-2xl bg-white/10 p-4 backdrop-blur-md">
-              <dt className="text-xs font-semibold text-white/75">{label}</dt>
-              <dd className="font-display mt-1.5 text-xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-2xl">{value}</dd>
-            </div>
+        <div role="group" aria-label={t.title} className="flex gap-1.5 rounded-full bg-fg/[0.07] p-1">
+          {periods.map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={period === key} onClick={() => { setPeriod(key); setAll(false); }} className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${period === key ? "bg-fg text-page" : "text-fg/70 hover:text-fg"}`}>{label}</button>
           ))}
-        </dl>
+        </div>
       </section>
 
-      {rows.length === 0 ? <Empty>{t.none}</Empty> : (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <section className={card}>
-            <h2 className="font-display mb-3 text-xl font-extrabold">{t.topCars}</h2>
-            <ol className="divide-y divide-fg/10">
-              {best.map(({ car, sum, trips }, i) => (
-                <li key={`${car?.make}${car?.model}${i}`} className="flex items-center gap-4 py-3.5">
-                  <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-fg/10">
-                    {car?.images?.[0] ? <Image src={car.images[0]} alt="" fill sizes="48px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center text-fg/30"><CarIcon className="h-5 w-5" /></span>}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="truncate font-semibold">{car ? `${car.make} ${car.model}` : "—"}</span>
-                      <span className="font-display shrink-0 font-extrabold text-go">{formatPrice(sum, lang)}</span>
-                    </span>
-                    <span className="block text-sm text-fg/55">{fill(t.rentals, { n: trips })}</span>
-                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-fg/10"><span className="block h-full rounded-full bg-gradient-to-r from-volt-mid to-volt" style={{ width: `${Math.max(6, (sum / best[0].sum) * 100)}%` }} /></span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
+      {inPeriod.length === 0 ? <Empty>{t.none}</Empty> : (
+        <div className="space-y-6">
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <section className={card}>
+              <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/60">{t.topCars}</h2>
+              <ol className="space-y-1">
+                {best.map(({ car, sum, trips }, i) => {
+                  const first = i === 0;
+                  return (
+                    <li key={`${car?.make}${car?.model}${i}`} className={`flex items-center rounded-2xl ${first ? "gap-3.5 bg-volt/[0.09] p-3" : "gap-3.5 p-2.5"}`}>
+                      <span className={`shrink-0 text-center font-display font-extrabold ${first ? "w-5 text-xl text-volt-soft" : "w-5 text-xl text-fg/40"}`}>{i + 1}</span>
+                      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-fg/10 text-fg/30 ${first ? "h-14 w-20 rounded-xl" : "h-11 w-14 rounded-xl"}`}>
+                        {car?.images?.[0] ? <Image src={car.images[0]} alt="" fill sizes="112px" className="object-cover" /> : <CarIcon className="h-5 w-5" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className={`truncate font-bold ${first ? "text-lg" : ""}`}>{car ? `${car.make} ${car.model}` : "—"}</span>
+                          <span className={`font-display shrink-0 font-extrabold ${first ? "text-xl" : ""}`}>{formatPrice(sum, lang)}</span>
+                        </span>
+                        <span className={`block text-fg/55 ${first ? "text-[13px]" : "text-xs"}`}>{fill(t.rentals, { n: trips })}</span>
+                        <span className={`block overflow-hidden rounded-full bg-fg/10 ${first ? "mt-2 h-1.5" : "mt-1.5 h-1.5"}`}><span className="block h-full rounded-full bg-volt" style={{ width: `${Math.max(6, (sum / best[0].sum) * 100)}%` }} /></span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
 
-          <section className={card}>
-            <div className="mb-1 flex items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-extrabold">{t.recent}</h2>
-              {!all && rows.length > RECENT ? <button type="button" onClick={() => setAll(true)} className="shrink-0 whitespace-nowrap text-sm font-semibold text-volt-soft hover:underline">{fill(t.showAll, { n: rows.length })}</button> : null}
-            </div>
-            {groups.map((g) => (
-              <div key={g.key}>
-                <p className="mt-5 flex items-baseline justify-between gap-4 border-b border-fg/10 pb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-fg/55">{monthName(g.key, "long")}</span>
-                  <span className="font-display text-sm font-extrabold text-go">+{formatPrice(sumFor(g.key), lang)}</span>
-                </p>
-                <ul>
-                  {g.list.map((r) => {
-                    const date = new Date(r.date_to);
-                    return (
-                      <li key={r.id}>
-                        <Link href={`/${lang}/dashboard/bookings/${r.id}`} className="flex items-center gap-4 py-2.5 transition-colors hover:text-volt-soft">
-                          <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-fg/[0.06]">
-                            <span className="text-[10px] font-bold uppercase leading-none tracking-wider text-fg/55">{date.toLocaleDateString(locale, { month: "short" })}</span>
-                            <span className="font-display mt-1 text-xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">{r.car ? `${r.car.make} ${r.car.model}` : "—"}</span>
-                            <span className="block truncate text-sm text-fg/55">{r.customer?.name ?? dict.dash.bookings.unknownCustomer}</span>
-                          </span>
-                          <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(r.total_price, lang)}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
+            <section className={card}>
+              <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-fg/60">{t.share}</h2>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+                <div className="relative h-36 w-36 shrink-0">
+                  <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90" role="img" aria-label={t.share}>
+                    {slices.map((s, i) => {
+                      const length = (s.sum / total) * CIRCLE;
+                      const circle = <circle key={s.label} cx="75" cy="75" r={RADIUS} fill="none" stroke="currentColor" strokeWidth="20" strokeDasharray={`${Math.max(0, length - (slices.length > 1 ? 3 : 0))} ${CIRCLE}`} strokeDashoffset={-offset} className={SLICES[i] ?? "text-fg/30"} />;
+                      offset += length;
+                      return circle;
+                    })}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="font-display text-2xl font-extrabold leading-none">{byCar.size}</span>
+                    <span className="mt-1 text-[11px] text-fg/55">{t.carsWord}</span>
+                  </div>
+                </div>
+                <ul className="min-w-0 flex-1 basis-40 space-y-2.5 text-sm">
+                  {slices.map((s, i) => (
+                    <li key={s.label} className="flex items-center gap-2.5">
+                      <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full bg-current ${SLICES[i] ?? "text-fg/30"}`} />
+                      <span className="min-w-0 flex-1 truncate">{s.label}</span>
+                      <span className="font-bold tabular-nums">{Math.round((s.sum / total) * 100)}%</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
-            ))}
+            </section>
+          </div>
+
+          <section className={card}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{t.recent}</h2>
+              {!all && inPeriod.length > RECENT ? <button type="button" onClick={() => setAll(true)} className="shrink-0 whitespace-nowrap text-sm font-semibold text-volt-soft hover:underline">{fill(t.showAll, { n: inPeriod.length })}</button> : null}
+            </div>
+            <ul>
+              {shown.map((r) => {
+                const date = new Date(r.created_at);
+                return (
+                  <li key={r.id}>
+                    <Link href={`/${lang}/dashboard/bookings/${r.id}`} className="flex items-center gap-4 rounded-2xl p-2.5 transition-colors hover:bg-fg/[0.05]">
+                      <span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl bg-fg/[0.06]">
+                        <span className="text-[10px] font-bold uppercase leading-none tracking-wider text-fg/55">{date.toLocaleDateString(locale, { month: "short" })}</span>
+                        <span className="font-display mt-1 text-xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{r.car ? `${r.car.make} ${r.car.model}` : "—"}</span>
+                        <span className="block truncate text-sm text-fg/55">{r.customer?.name ?? dict.dash.bookings.unknownCustomer}</span>
+                      </span>
+                      <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(r.total_price, lang)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         </div>
       )}

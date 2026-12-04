@@ -17,9 +17,10 @@ export const LANES = [
   { role: "request", tone: "text-warn", chip: "bg-warn/15", dot: "bg-warn", arrow: "" },
   { role: "pickup", tone: "text-go", chip: "bg-go/15", dot: "bg-go", arrow: "-rotate-45" },
   { role: "return", tone: "text-info", chip: "bg-info/15", dot: "bg-info", arrow: "rotate-[135deg]" },
+  { role: "closed", tone: "text-fg/65", chip: "bg-fg/10", dot: "bg-fg/40", arrow: "" },
 ] as const;
 
-export const laneLabels = (b: { boardRequests: string; boardPickups: string; boardReturns: string }) => ({ request: b.boardRequests, pickup: b.boardPickups, return: b.boardReturns });
+export const laneLabels = (b: { boardRequests: string; boardPickups: string; boardReturns: string; boardClosed: string }) => ({ request: b.boardRequests, pickup: b.boardPickups, return: b.boardReturns, closed: b.boardClosed });
 
 /** Whether the step of that lane is already behind it: a car handed over, a car back. A request is never done. */
 export const isDone = (role: DayRole, status: string) => (role === "pickup" ? status === "active" || status === "completed" : role === "return" && status === "completed");
@@ -28,7 +29,7 @@ export const isDone = (role: DayRole, status: string) => (role === "pickup" ? st
 export function LaneIcon({ lane, className }: { lane: (typeof LANES)[number]; className: string }) {
   return (
     <span className={`flex shrink-0 items-center justify-center rounded-full ${lane.chip} ${lane.tone} ${className}`}>
-      {lane.role === "request" ? <span className="text-xs font-extrabold">?</span> : <ArrowIcon className={`h-3.5 w-3.5 ${lane.arrow} rtl:scale-x-[-1]`} />}
+      {lane.role === "request" || lane.role === "closed" ? <span className="text-xs font-extrabold">{lane.role === "request" ? "?" : "×"}</span> : <ArrowIcon className={`h-3.5 w-3.5 ${lane.arrow} rtl:scale-x-[-1]`} />}
     </span>
   );
 }
@@ -36,13 +37,13 @@ export function LaneIcon({ lane, className }: { lane: (typeof LANES)[number]; cl
 const shiftDay = (ms: number, by: number) => { const d = new Date(ms); d.setDate(d.getDate() + by); return d.getTime(); };
 
 /** One day of the planner: its date, a count of what it holds, and the requests, pickups and returns of that day, each a line with the car. */
-export function DayPanel({ day, today, bookings, onDay }: { day: number; today: number; bookings: BookingRow[]; onDay: (day: number) => void }) {
+export function DayPanel({ day, today, bookings, onDay, withClosed }: { day: number; today: number; bookings: BookingRow[]; onDay: (day: number) => void; /** Also lay out the cancelled and missed ones, when that is what is being looked at. */ withClosed?: boolean }) {
   const { dict, lang } = useDash();
   const t = dict.dash;
-  const items = bookings.flatMap((b) => { const role = dayRole(b.status, b.date_from, b.date_to, day, today); return role ? [{ b, role }] : []; });
+  const items = bookings.flatMap((b) => { const role = dayRole(b.status, b.date_from, b.date_to, day, today, withClosed); return role ? [{ b, role }] : []; });
   const away = items.filter((i) => i.role === "ongoing").length;
   const labels = laneLabels(t.bookings);
-  const hints = { request: t.bookings.hintRequests, pickup: t.bookings.hintPickups, return: t.bookings.hintReturns };
+  const hints = { request: t.bookings.hintRequests, pickup: t.bookings.hintPickups, return: t.bookings.hintReturns, closed: t.bookings.hintClosed };
   const lanes = LANES.map((l) => ({ ...l, list: items.filter((i) => i.role === l.role).sort((x, y) => Number(isDone(x.role, x.b.status)) - Number(isDone(y.role, y.b.status))) })).filter((l) => l.list.length > 0);
   const when = day === today ? t.overview.today : day === shiftDay(today, 1) ? t.overview.tomorrow : null;
 
@@ -111,8 +112,8 @@ export function DayPanel({ day, today, bookings, onDay }: { day: number; today: 
 }
 
 /** A month of bookings: on each day, what goes out and comes back, and the darker the day, the more cars are away. */
-export function MonthCalendar({ month, onMonth, selected, onSelect, today, bookings }: {
-  /** First day of the month shown. */ month: number; onMonth: (first: number) => void; selected: number; onSelect: (day: number) => void; today: number; bookings: BookingRow[];
+export function MonthCalendar({ month, onMonth, selected, onSelect, today, bookings, withClosed }: {
+  /** First day of the month shown. */ month: number; onMonth: (first: number) => void; selected: number; onSelect: (day: number) => void; today: number; bookings: BookingRow[]; /** Also mark the cancelled and missed ones, when that is what is being looked at. */ withClosed?: boolean;
 }) {
   const { dict, lang } = useDash();
   const b = dict.dash.bookings;
@@ -132,21 +133,22 @@ export function MonthCalendar({ month, onMonth, selected, onSelect, today, booki
     const map = new Map<number, Record<DayRole, number>>();
     for (const bk of bookings) {
       for (let d = Math.max(new Date(bk.date_from).setHours(0, 0, 0, 0), days[0]); d <= Math.min(new Date(bk.date_to).setHours(0, 0, 0, 0), days[days.length - 1]); d = nextDay(d)) {
-        const role = dayRole(bk.status, bk.date_from, bk.date_to, d, today);
+        const role = dayRole(bk.status, bk.date_from, bk.date_to, d, today, withClosed);
         if (!role) continue;
-        const row = map.get(d) ?? { request: 0, pickup: 0, return: 0, ongoing: 0 };
+        const row = map.get(d) ?? { request: 0, pickup: 0, return: 0, ongoing: 0, closed: 0 };
         row[role] += 1;
         map.set(d, row);
       }
     }
     return map;
-  }, [bookings, days, today]);
+  }, [bookings, days, today, withClosed]);
 
   // The more cars are out on a day, the deeper its purple
-  const out = (d: number) => { const r = stats.get(d); return r ? r.pickup + r.return + r.ongoing + r.request : 0; };
+  const out = (d: number) => { const r = stats.get(d); return r ? r.pickup + r.return + r.ongoing + r.request + r.closed : 0; };
   const peak = Math.max(1, ...days.map(out));
   const tint = (n: number) => (n === 0 ? "" : n / peak > 0.7 ? "bg-volt/25" : n / peak > 0.35 ? "bg-volt/15" : "bg-volt/[0.08]");
 
+  const lanesInPlay = LANES.filter((l) => (l.role === "closed") === !!withClosed);
   const weekday = (i: number, style: "narrow" | "short") => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: style });
   const step = (by: number) => onMonth(new Date(first.getFullYear(), first.getMonth() + by, 1).getTime());
   const isToday = new Date(today).getMonth() === first.getMonth() && new Date(today).getFullYear() === first.getFullYear();
@@ -164,8 +166,8 @@ export function MonthCalendar({ month, onMonth, selected, onSelect, today, booki
 
       {/* What the marks on the days mean */}
       <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-fg/60">
-        {LANES.map((l) => <span key={l.role} className="flex items-center gap-1.5"><LaneIcon lane={l} className="h-4 w-4 [&_svg]:h-2.5 [&_svg]:w-2.5 [&_span]:text-[9px]" />{labels[l.role]}</span>)}
-        <span className="flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-6 rounded bg-gradient-to-r from-volt/[0.08] to-volt/25" />{b.busyShort}</span>
+        {lanesInPlay.map((l) => <span key={l.role} className="flex items-center gap-1.5"><LaneIcon lane={l} className="h-4 w-4 [&_svg]:h-2.5 [&_svg]:w-2.5 [&_span]:text-[9px]" />{labels[l.role]}</span>)}
+        {withClosed ? null : <span className="flex items-center gap-1.5"><span aria-hidden className="h-3.5 w-6 rounded bg-gradient-to-r from-volt/[0.08] to-volt/25" />{b.busyShort}</span>}
       </p>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-fg/45 sm:text-[11px]">
         {Array.from({ length: 7 }, (_, i) => <span key={i} className="pb-1"><span className="sm:hidden">{weekday(i, "narrow")}</span><span className="hidden sm:inline">{weekday(i, "short")}</span></span>)}
@@ -175,7 +177,7 @@ export function MonthCalendar({ month, onMonth, selected, onSelect, today, booki
           const inMonth = new Date(d).getMonth() === first.getMonth();
           const r = stats.get(d);
           // Days of the next or the previous month are only there to fill the week: nothing is drawn on them
-          const marks = inMonth ? LANES.map((l) => ({ ...l, n: r?.[l.role] ?? 0 })).filter((m) => m.n > 0) : [];
+          const marks = inMonth ? lanesInPlay.map((l) => ({ ...l, n: r?.[l.role] ?? 0 })).filter((m) => m.n > 0) : [];
           const active = d === selected;
           return (
             <button key={d} type="button" onClick={() => onSelect(d)} aria-pressed={active} className={`flex h-[3.4rem] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 transition-colors sm:h-[3.75rem] ${inMonth ? tint(out(d)) : ""} ${active ? "ring-2 ring-volt" : "hover:bg-fg/[0.07]"} ${inMonth ? "" : "opacity-30"}`}>
@@ -183,7 +185,7 @@ export function MonthCalendar({ month, onMonth, selected, onSelect, today, booki
               <span className="flex flex-wrap justify-center gap-0.5">
                 {marks.map((m) => (
                   <span key={m.role} className={`flex items-center gap-px rounded px-1 py-px text-[10px] font-bold leading-none ${m.chip} ${m.tone}`}>
-                    {m.role === "request" ? <span>?</span> : <ArrowIcon className={`h-2.5 w-2.5 ${m.arrow} rtl:scale-x-[-1]`} />}
+                    {m.role === "request" || m.role === "closed" ? <span>{m.role === "request" ? "?" : "×"}</span> : <ArrowIcon className={`h-2.5 w-2.5 ${m.arrow} rtl:scale-x-[-1]`} />}
                     <span className="tabular-nums">{m.n}</span>
                   </span>
                 ))}

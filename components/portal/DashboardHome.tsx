@@ -111,10 +111,10 @@ function AgencyOverview() {
   const nextBack = bookings.filter((b) => b.status === "active" && dayStart(b.date_to) >= today).sort((x, y) => dayStart(x.date_to) - dayStart(y.date_to))[0];
   const activeNow = bookings.filter((b) => b.status === "active").length;
   const tiles = [
-    { label: labels.request, value: pending.length, dot: "bg-warn", note: pending.length === 0 ? o.nothingWaiting : fill(o.oldestSent, { when: timeAgo(pending[0].created_at, lang, stamp) }) },
-    { label: labels.pickup, value: left("pickup"), dot: "bg-go", note: progress("pickup", o.noneToday, o.allHanded, o.handedOver, o.stillToHand) },
-    { label: labels.return, value: left("return"), dot: "bg-info", note: progress("return", o.noneToday, o.allBack, o.backAlready, o.stillOut) },
-    { label: o.active, value: activeNow, dot: "bg-white/60", note: nextBack ? fill(o.nextReturn, { date: shortDate(nextBack.date_to, lang) }) : o.noneOut },
+    { label: labels.request, status: "pending", value: pending.length, dot: "bg-warn", note: pending.length === 0 ? o.nothingWaiting : fill(o.oldestSent, { when: timeAgo(pending[0].created_at, lang, stamp) }) },
+    { label: labels.pickup, status: "confirmed", value: left("pickup"), dot: "bg-go", note: progress("pickup", o.noneToday, o.allHanded, o.handedOver, o.stillToHand) },
+    { label: labels.return, status: "active", value: left("return"), dot: "bg-info", note: progress("return", o.noneToday, o.allBack, o.backAlready, o.stillOut) },
+    { label: o.active, status: "active", value: activeNow, dot: "bg-white/60", note: nextBack ? fill(o.nextReturn, { date: shortDate(nextBack.date_to, lang) }) : o.noneOut },
   ];
   // How much of today's handing over and taking back is already done
   const handoversTotal = total("pickup") + total("return");
@@ -169,7 +169,7 @@ function AgencyOverview() {
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map((tile) => (
-            <Link key={tile.label} href={`/${lang}/dashboard/bookings`} className="rounded-2xl bg-white/10 p-4 backdrop-blur-md transition-transform hover:-translate-y-0.5 hover:bg-white/15">
+            <Link key={tile.label} href={`/${lang}/dashboard/bookings?status=${tile.status}`} className="rounded-2xl bg-white/10 p-4 backdrop-blur-md transition-transform hover:-translate-y-0.5 hover:bg-white/15">
               <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><span aria-hidden className={`h-2 w-2 rounded-full ${tile.dot}`} />{tile.label}</p>
               <p className={`font-display mt-2 text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${tile.value === 0 ? "opacity-40" : ""}`}>{tile.value}</p>
               <p className="mt-1.5 text-xs text-white/70">{tile.note}</p>
@@ -185,7 +185,7 @@ function AgencyOverview() {
           {/* Requests waiting: a slim bar with who is asking, and the requests unfold under it */}
           {pending.length === 0 ? (
             <section className="flex items-center gap-4 rounded-3xl border border-fg/10 bg-night p-4 sm:p-5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-go text-page"><CheckIcon className="h-5 w-5" /></span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-go text-page"><CheckIcon className="h-3.5 w-3.5" /></span>
               <div>
                 <p className="font-bold">{o.noneTitle}</p>
                 <p className="text-sm text-fg/60">{o.noneHint}</p>
@@ -201,9 +201,7 @@ function AgencyOverview() {
                   <h2 className="font-display text-lg font-extrabold leading-tight">{pending.length === 1 ? o.waitingOne : fill(o.waitingCount, { n: pending.length })}</h2>
                   <p className="truncate text-sm text-fg/60">{names}</p>
                 </div>
-                <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex h-10 items-center gap-1.5 rounded-2xl bg-fg px-4 text-sm font-bold text-page transition-opacity hover:opacity-90 max-[480px]:w-full max-[480px]:justify-center">
-                  {open ? o.hide : o.review}<ChevronDownIcon className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
-                </button>
+                <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? o.hide : o.review} title={open ? o.hide : o.review} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fg text-page transition-opacity hover:opacity-90"><ChevronDownIcon className={`h-5 w-5 transition-transform duration-300 ${open ? "rotate-180" : ""}`} /></button>
               </div>
               {answerError ? <div className="px-4 pb-3 sm:px-5"><ErrorNote>{answerError}</ErrorNote></div> : null}
               {/* The requests slide open and shut; shut, they leave the tab order too */}

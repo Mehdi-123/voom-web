@@ -35,12 +35,16 @@ export function todayRole(status: string, dateFrom: string, dateTo: string, toda
   return from === today ? "pickup" : to === today ? "return" : "ongoing";
 }
 
-export type DayRole = "request" | "pickup" | "return" | "ongoing";
+export type DayRole = "request" | "pickup" | "return" | "ongoing" | "closed";
 
-/** What a booking is on any given day, for the agenda: a request to answer, the car going out, coming back, or away on a rental. Cancelled and expired ones are not part of the day. */
-export function dayRole(status: string, dateFrom: string, dateTo: string, day: number, today: number): DayRole | null {
-  if (isOverdue(status, dateFrom, today) || !["pending", "confirmed", "active", "completed"].includes(status)) return null;
+/**
+ * What a booking is on any given day, for the agenda: a request to answer, the car going out, coming back, or away on a rental.
+ * Cancelled, no-show and expired ones are not part of the day, unless `withClosed` is set (the page is looking at exactly those): they then sit on their pickup day.
+ */
+export function dayRole(status: string, dateFrom: string, dateTo: string, day: number, today: number, withClosed = false): DayRole | null {
   const from = dayStart(dateFrom), to = dayStart(dateTo);
+  if (isOverdue(status, dateFrom, today) || status === "cancelled" || status === "no_show") return withClosed && from === day ? "closed" : null;
+  if (!["pending", "confirmed", "active", "completed"].includes(status)) return null;
   if (day < from || day > to) return null;
   if (status === "pending") return from === day ? "request" : null;
   return from === day ? "pickup" : to === day ? "return" : "ongoing";

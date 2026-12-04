@@ -8,8 +8,9 @@ import { sb } from "@/lib/supabase-browser";
 import { formatPrice } from "@/lib/i18n";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Card, Initial, Loading, StarPicker, Stars, longDate } from "./dash-ui";
-import { BookingHero, PaymentCard } from "./BookingCards";
+import { BookingProgress, Initial, Loading, StarPicker, Stars } from "./dash-ui";
+import { BookingCover, PaymentCard } from "./BookingCards";
+import { ProfileRow } from "./ProfileParts";
 import { expireOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
 import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
 import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
@@ -103,70 +104,55 @@ export default function CustomerBookingDetail() {
   const stopped = status === "cancelled" || status === "no_show" || status === "expired";
   const givenReason = status === "cancelled" ? cancelReasonLabel(booking.cancellation_reason, m.reasons) : null;
 
+  const dot = { pending: "bg-warn", confirmed: "bg-volt", active: "bg-info", completed: "bg-go" }[status] ?? "bg-fg/40";
+  const section = "rounded-3xl border border-fg/10 bg-night p-5 sm:p-6";
+
   return (
-    <>
-      <BackLink label={t.common.back} href={`/${lang}/dashboard`} className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {m.title}</BackLink>
-      <BookingHero
-        photo={photo}
-        title={car ? `${car.make} ${car.model}` : b.title}
-        subtitle={[car ? String(car.year) : "", agency?.name ?? ""].filter(Boolean).join(" · ")}
-        status={status}
-        statusLabel={status === "expired" ? b.expired : t.status[booking.status as keyof typeof t.status]}
-        facts={[
-          { label: b.pickupDay, value: longDate(booking.date_from, lang) },
-          { label: b.returnDay, value: longDate(booking.date_to, lang) },
-          { label: b.duration, value: duration },
-          { label: b.reference, value: `#${booking.id.slice(0, 8).toUpperCase()}` },
-        ]}
-      />
+    <div className="space-y-6">
+      <BackLink label={t.common.back} href={`/${lang}/dashboard`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {m.title}</BackLink>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-6">
-          <Card>
-            <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
-            {stopped ? (
-              <div className={`rounded-2xl px-5 py-4 ${status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
-                <p className="font-semibold">{message}</p>
-                {givenReason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{givenReason}</span></p> : null}
-              </div>
-            ) : (
-              <BookingProgress status={status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
-            )}
-          </Card>
+      {/* The car and the dates, with the money beside it */}
+      <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <BookingCover
+          photo={photo}
+          title={car ? `${car.make} ${car.model}` : b.title}
+          subtitle={[car ? String(car.year) : "", agency?.name ?? ""].filter(Boolean).join(" · ")}
+          reference={`${b.reference} #${booking.id.slice(0, 8).toUpperCase()}`}
+          status={status}
+          statusLabel={status === "expired" ? b.expired : t.status[booking.status as keyof typeof t.status]}
+          from={booking.date_from}
+          to={booking.date_to}
+          duration={duration}
+          labels={{ pickup: b.pickupDay, return: b.returnDay }}
+          lang={lang}
+        />
+        <PaymentCard
+          title={b.payment}
+          total={booking.total_price}
+          lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
+          note={b.payAtAgency}
+          lang={lang}
+        />
+      </div>
 
-          {agency ? (
-            <Card>
-              <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-fg/60">{m.agency}</h2>
-              <div className="flex items-center gap-4">
-                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-fg/5">
-                  {agency.logo_url ? <Image src={agency.logo_url} alt="" fill sizes="56px" className="object-cover" /> : <Initial name={agency.name} className="h-14 w-14 !rounded-2xl text-2xl" />}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-lg font-bold">{agency.name}</p>
-                  <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg/60">
-                    <span>{agency.city}</span>
-                    {agency.review_count ? <span className="flex items-center gap-1"><Stars value={agency.rating ?? 0} className="h-3.5 w-3.5" />{Number(agency.rating ?? 0).toFixed(1)} ({agency.review_count})</span> : null}
-                    {agency.is_verified ? <span className="font-semibold text-go">✓ {m.verified}</span> : null}
-                  </p>
-                </div>
-              </div>
-              {agency.address ? <p className="mt-4 text-sm text-fg/70"><span className="text-fg/50">{m.address}: </span>{agency.address}</p> : null}
-              {agency.phone && (status === "confirmed" || status === "active") ? (
-                <a href={`tel:${agency.phone.replace(/\s/g, "")}`} dir="ltr" className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-fg/5 px-5 py-3.5 font-semibold transition-colors hover:text-volt-soft"><span className="text-sm font-normal text-fg/55">{m.callAgency}</span>{agency.phone}</a>
-              ) : null}
-              {status === "confirmed" ? <p className="mt-4 text-sm text-fg/60">{m.pickupTip}</p> : null}
-            </Card>
-          ) : null}
-        </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {/* Where it stands, what it means, and what you can do */}
+        <section className={section}>
+          <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
+          {stopped ? (
+            <div className={`rounded-2xl px-5 py-4 ${status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+              <p className="font-semibold">{message}</p>
+              {givenReason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{givenReason}</span></p> : null}
+            </div>
+          ) : (
+            <BookingProgress status={status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
+          )}
 
-        <div className="space-y-4 lg:sticky lg:top-8 lg:self-start">
-          <section className="rounded-3xl border border-fg/10 bg-night p-6">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{b.nextStep}</h2>
-            <p className={`mt-3 rounded-2xl px-4 py-3 font-semibold leading-snug ${status === "no_show" ? "bg-danger/15 text-danger" : status === "confirmed" || status === "completed" ? "bg-go/15 text-go" : "bg-fg/5"}`}>{message}</p>
-            {error ? <div className="mt-4"><ErrorNote>{error}</ErrorNote></div> : null}
-            {canCancel ? (
-              cancelling ? (
-                <div className="mt-5 space-y-4">
+          {!stopped || canCancel ? (
+            <div className="mt-6 border-t border-fg/10 pt-5">
+              {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
+              {cancelling ? (
+                <div className="space-y-4">
                   <p className="font-bold">{m.cancelTitle}</p>
                   <div className="space-y-2" role="radiogroup" aria-label={m.cancelTitle}>
                     {CANCEL_REASONS.map((value, i) => (
@@ -177,43 +163,69 @@ export default function CustomerBookingDetail() {
                     ))}
                   </div>
                   <p className={`text-sm ${late ? "font-semibold text-danger" : "text-fg/55"}`}>{late ? m.cancelLate : m.cancelFree}</p>
-                  <div className="flex gap-3">
-                    <PrimaryButton type="button" loading={busy} disabled={!reason} onClick={cancel} danger>{m.cancelConfirm}</PrimaryButton>
-                    <GhostButton type="button" onClick={() => { setCancelling(false); setReason(null); }} className="w-full">{m.keepIt}</GhostButton>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <PrimaryButton type="button" loading={busy} disabled={!reason} onClick={cancel} danger className="!h-11 !text-sm">{m.cancelConfirm}</PrimaryButton>
+                    <GhostButton type="button" onClick={() => { setCancelling(false); setReason(null); }} className="!h-11 w-full !text-sm">{m.keepIt}</GhostButton>
                   </div>
                 </div>
               ) : (
-                <PrimaryButton type="button" danger onClick={() => setCancelling(true)} className="mt-5">{m.cancelBooking}</PrimaryButton>
-              )
-            ) : null}
-          </section>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+                  <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+                  <p className="min-w-0 flex-1 basis-44 font-semibold">{message}</p>
+                  {canCancel ? <PrimaryButton type="button" danger onClick={() => setCancelling(true)} className="!h-11 !w-auto !rounded-2xl !px-5 !text-sm max-[560px]:!w-full">{m.cancelBooking}</PrimaryButton> : null}
+                </div>
+              )}
+            </div>
+          ) : null}
 
-          <PaymentCard
-            title={b.payment}
-            total={booking.total_price}
-            lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
-            note={b.payAtAgency}
-            lang={lang}
-          />
-
+          {/* Rating of the agency once the rental is over: a short line once it is given */}
           {status === "completed" ? (
-            <Card className="space-y-4">
-              <h2 className="font-bold">{review ? b.rateDone : m.rateTitle}</h2>
-              <StarPicker value={review?.rating ?? stars} onChange={(v) => { setStars(v); setRateError(null); }} readOnly={!!review} label={m.rateTitle} />
+            <div className="mt-6 border-t border-fg/10 pt-5">
               {review ? (
-                review.comment ? <p className="text-fg/80">{review.comment}</p> : null
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                  <div className="shrink-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-fg/55">{b.rateDone}</p>
+                    <p className="mt-1.5 flex items-center gap-2 font-display text-xl font-extrabold"><Stars value={review.rating} className="h-4 w-4" />{review.rating}</p>
+                  </div>
+                  {review.comment ? <p className="min-w-0 flex-1 basis-60 border-s-2 border-fg/15 ps-4 text-sm italic leading-relaxed text-fg/75">{review.comment}</p> : null}
+                </div>
               ) : (
-                <>
+                <div className="space-y-4">
+                  <h3 className="font-bold">{m.rateTitle}</h3>
+                  <StarPicker value={stars} onChange={(v) => { setStars(v); setRateError(null); }} label={m.rateTitle} />
                   <p className="text-sm text-fg/55">{m.rateHint}</p>
                   <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} maxLength={500} placeholder={b.rateComment} className="w-full rounded-2xl border border-fg/15 bg-fg/5 p-4 text-base outline-none placeholder:text-fg/35 focus:border-volt" />
                   {rateError ? <ErrorNote>{rateError}</ErrorNote> : null}
                   <PrimaryButton type="button" loading={rating} onClick={sendRating}>{b.rateSend}</PrimaryButton>
-                </>
+                </div>
               )}
-            </Card>
+            </div>
           ) : null}
-        </div>
+        </section>
+
+        {/* The agency, in a few lines */}
+        {agency ? (
+          <section className={section}>
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-fg/5">
+                {agency.logo_url ? <Image src={agency.logo_url} alt="" fill sizes="44px" className="object-cover" /> : <Initial name={agency.name} className="h-full w-full !rounded-xl text-lg" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[11px] font-bold uppercase tracking-wider text-fg/55">{m.agency}</h2>
+                <p className="truncate font-bold">{agency.name}</p>
+              </div>
+              {agency.is_verified ? <span className="shrink-0 text-xs font-bold text-go">✓ {m.verified}</span> : null}
+            </div>
+            <dl className="mt-3">
+              <ProfileRow label={t.profile.city}>{agency.city}</ProfileRow>
+              {agency.review_count ? <ProfileRow label={m.agencyRating}><span className="flex items-center justify-end gap-2"><Stars value={agency.rating ?? 0} className="h-3.5 w-3.5" /><span className="tabular-nums">{Number(agency.rating ?? 0).toFixed(1)}</span><span className="text-sm font-medium text-fg/55">({agency.review_count})</span></span></ProfileRow> : null}
+              {agency.address ? <ProfileRow label={m.address}>{agency.address}</ProfileRow> : null}
+              {agency.phone && (status === "confirmed" || status === "active") ? <ProfileRow label={m.callAgency}><a href={`tel:${agency.phone.replace(/\s/g, "")}`} dir="ltr" className="hover:text-volt-soft">{agency.phone}</a></ProfileRow> : null}
+            </dl>
+            {status === "confirmed" ? <p className="mt-3 rounded-2xl bg-fg/[0.05] px-4 py-3 text-xs leading-relaxed text-fg/65">{m.pickupTip}</p> : null}
+          </section>
+        ) : null}
       </div>
-    </>
+    </div>
   );
 }

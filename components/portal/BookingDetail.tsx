@@ -183,14 +183,26 @@ export default function BookingDetail() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          {/* What to do now: one dark bar with the sentence and the buttons, on top of the progress */}
+          {/* Where it stands */}
+          <section className={section}>
+            <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
+            {stopped ? (
+              <div className={`rounded-2xl px-5 py-4 ${booking.status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+                <p className="font-semibold">
+                  {status === "expired" ? b.expired : booking.status === "no_show" ? t.status.no_show : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
+                </p>
+                {reason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{reason}</span></p> : null}
+              </div>
+            ) : (
+              <BookingProgress status={booking.status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
+            )}
           {actions.length > 0 || status === "expired" ? (
-            <div>
+            <div className="mt-6 border-t border-fg/10 pt-5">
               {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
-              <div className="rounded-3xl border border-fg/10 bg-night p-2">
-                {asked?.warning ? <p className="px-4 pb-2 pt-3 text-sm font-semibold leading-relaxed text-danger">{asked.warning}</p> : null}
+              <div>
+                {asked?.warning ? <p className="mb-3 text-sm font-semibold leading-relaxed text-danger">{asked.warning}</p> : null}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-                  <span aria-hidden className={`ms-3 h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
+                  <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
                   <div className="min-w-0 flex-1 basis-44 py-1">
                     <p className="font-semibold">{asked ? asked.confirm : status === "expired" ? b.expiredNote : say}</p>
                     {!asked && actions.some((a) => a.locked) ? <p className="mt-0.5 text-xs leading-relaxed text-fg/55">{b.pickupActionsNote}</p> : null}
@@ -229,39 +241,31 @@ export default function BookingDetail() {
               </div>
             </div>
           ) : null}
-
-          {/* Where it stands */}
-          <section className={section}>
-            <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
-            {stopped ? (
-              <div className={`rounded-2xl px-5 py-4 ${booking.status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
-                <p className="font-semibold">
-                  {status === "expired" ? b.expired : booking.status === "no_show" ? t.status.no_show : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
-                </p>
-                {reason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{reason}</span></p> : null}
-              </div>
-            ) : (
-              <BookingProgress status={booking.status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
-            )}
-          </section>
-
-          {/* Rate the customer once the rental is over */}
+          {/* Rating of the renter once the rental is over: a short line once it is given */}
           {booking.status === "completed" ? (
-            <section className={`space-y-4 ${section}`}>
-              <h2 className="font-bold">{review ? b.rateDone : b.rateTitle}</h2>
-              <StarPicker value={review?.rating ?? stars} onChange={(v) => { setStars(v); setRateError(null); }} readOnly={!!review} label={b.rateTitle} />
+            <div className="mt-6 border-t border-fg/10 pt-5">
               {review ? (
-                review.comment ? <p className="text-fg/80">{review.comment}</p> : null
+                <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                  <div className="shrink-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-fg/55">{b.rateDone}</p>
+                    <p className="mt-1.5 flex items-center gap-2 font-display text-xl font-extrabold"><Stars value={review.rating} className="h-4 w-4" />{review.rating}</p>
+                  </div>
+                  {review.comment ? <p className="min-w-0 flex-1 basis-60 border-s-2 border-fg/15 ps-4 text-sm italic leading-relaxed text-fg/75">{review.comment}</p> : null}
+                </div>
               ) : (
-                <>
+                <div className="space-y-4">
+                  <h3 className="font-bold">{b.rateTitle}</h3>
+                  <StarPicker value={stars} onChange={(v) => { setStars(v); setRateError(null); }} label={b.rateTitle} />
                   <p className="text-sm text-fg/55">{b.rateHint}</p>
                   <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} maxLength={500} placeholder={b.rateComment} className="w-full rounded-2xl border border-fg/15 bg-fg/5 p-4 text-base outline-none placeholder:text-fg/35 focus:border-volt" />
                   {rateError ? <ErrorNote>{rateError}</ErrorNote> : null}
                   <PrimaryButton type="button" loading={rating} onClick={sendRating}>{b.rateSend}</PrimaryButton>
-                </>
+                </div>
               )}
-            </section>
+            </div>
           ) : null}
+          </section>
+
         </div>
 
         <div className="space-y-6">

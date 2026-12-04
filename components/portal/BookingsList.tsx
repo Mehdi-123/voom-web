@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { BOOKING_SELECT, BookingRow, BookingStatus } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
@@ -39,6 +40,15 @@ export default function BookingsList() {
   const [month, setMonth] = useState(() => firstOfMonth(today));
   const [allPast, setAllPast] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  // The overview sends here with the status to look at: ?status=pending
+  const wanted = useSearchParams().get("status");
+  useEffect(() => {
+    if (!wanted || !(FILTERS as string[]).includes(wanted)) return;
+    // the address says what to show: the list, narrowed to that status
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFilter(wanted as (typeof FILTERS)[number]);
+    setView("list");
+  }, [wanted]);
 
   useEffect(() => {
     if (!agency) return;
@@ -68,6 +78,8 @@ export default function BookingsList() {
   const shown = bookings
     .filter((b) => matches(b, filter))
     .filter((b) => !needle || `${b.customer?.name ?? ""} ${b.car?.make ?? ""} ${b.car?.model ?? ""}`.toLowerCase().includes(needle));
+  // The cancelled and missed ones are not part of the day-to-day plan: they only appear on it when that is what is being looked at
+  const closedFilter = filter === "cancelled" || filter === "no_show";
   const countOf = (f: (typeof FILTERS)[number]) => bookings.filter((b) => matches(b, f)).length;
 
   // The list reads like a plan: what happens on each day, from today on. A request is answered on its pickup day, a car goes out and comes back.
@@ -126,11 +138,15 @@ export default function BookingsList() {
         </div>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.bookings.search} aria-label={t.bookings.search} className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-fg/15 bg-fg/5 px-5 text-base outline-none placeholder:text-fg/40 focus:border-volt sm:max-w-sm" />
       </div>
-      <div className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      {/* Each status is a card with its number: the filter is also the summary of the business */}
+      <div role="group" aria-label={t.bookings.statusLabel} className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
         {FILTERS.map((f) => (
-          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${filter === f ? "bg-fg text-page" : "border border-fg/10 bg-night text-fg/75 hover:bg-fg/[0.06]"}`}>
-            {f === "all" ? null : <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[f]}`} />}
-            {f === "all" ? t.bookings.all : t.status[f]} <span className="opacity-60">{countOf(f)}</span>
+          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`rounded-2xl border p-3.5 text-start transition-colors max-sm:first:col-span-2 ${filter === f ? "border-volt bg-volt/10 ring-1 ring-volt" : "border-fg/10 bg-night hover:bg-fg/[0.04]"}`}>
+            <span className="font-display block text-2xl font-extrabold leading-none tabular-nums">{countOf(f)}</span>
+            <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-fg/65">
+              {f === "all" ? null : <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[f]}`} />}
+              <span className="truncate">{f === "all" ? t.bookings.all : t.status[f]}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -146,9 +162,9 @@ export default function BookingsList() {
 
       {view === "calendar" ? (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-          <MonthCalendar month={month} onMonth={setMonth} selected={selected} onSelect={chooseDay} today={today} bookings={shown} />
+          <MonthCalendar month={month} onMonth={setMonth} selected={selected} onSelect={chooseDay} today={today} bookings={shown} withClosed={closedFilter} />
           <div ref={panel} className="scroll-mt-20 xl:sticky xl:top-8">
-            <DayPanel day={selected} today={today} bookings={shown} onDay={chooseDay} />
+            <DayPanel day={selected} today={today} bookings={shown} onDay={chooseDay} withClosed={closedFilter} />
           </div>
         </div>
       ) : shown.length === 0 ? (
@@ -168,9 +184,9 @@ export default function BookingsList() {
           {past.length > 0 ? (
             <section>
               <h2 className="mb-3 flex items-baseline gap-3 font-display text-lg font-extrabold">{t.bookings.groupPast}<span className="text-sm font-semibold text-fg/45">{past.length}</span></h2>
-              <ul className="rounded-3xl border border-fg/10 bg-night py-1">
+              <ul className="rounded-3xl border border-fg/10 bg-night p-1">
                 {(allPast ? past : past.slice(0, PAST_SHOWN)).map((b) => (
-                  <li key={b.id} className="relative not-last:after:absolute not-last:after:bottom-0 not-last:after:end-4 not-last:after:start-[6rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">{line(b)}</li>
+                  <li key={b.id} className="relative not-last:after:absolute not-last:after:bottom-0 not-last:after:end-3 not-last:after:start-[5.75rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">{line(b)}</li>
                 ))}
               </ul>
               {!allPast && past.length > PAST_SHOWN ? (
@@ -195,13 +211,13 @@ function PlanDay({ title, sub, tone, steps, today }: { title: string; sub?: stri
         <span className={tone === "late" ? "text-warn" : ""}>{title}</span>
         {sub ? <span className="text-sm font-semibold text-fg/45">{sub}</span> : null}
       </h2>
-      <ul className="rounded-3xl border border-fg/10 bg-night py-1">
+      <ul className="rounded-3xl border border-fg/10 bg-night p-1">
         {steps.map(({ b, role }) => {
           const lane = LANES.find((l) => l.role === role)!;
           const status = shownStatus(b.status, b.date_from, today);
           return (
-            <li key={`${b.id}-${role}`} className="relative not-last:after:absolute not-last:after:bottom-0 not-last:after:end-4 not-last:after:start-[9.5rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
-              <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-fg/[0.04]">
+            <li key={`${b.id}-${role}`} className="relative not-last:after:absolute not-last:after:bottom-0 not-last:after:end-3 not-last:after:start-[9.25rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
+              <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex items-center gap-3.5 rounded-2xl px-3 py-3 transition-colors hover:bg-fg/[0.05]">
                 <LaneIcon lane={lane} className="h-9 w-9" />
                 <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-fg/10 text-fg/30">
                   {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="64px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
