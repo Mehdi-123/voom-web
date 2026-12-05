@@ -136,15 +136,20 @@ export default function CustomerHome() {
             </span>
           </Link>
         ) : (
-          <div className="flex flex-col justify-between gap-4 rounded-3xl border border-fg/10 bg-night p-6 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><CarIcon className="h-6 w-6" /></span>
+          <div className="grid overflow-hidden rounded-3xl border border-fg/10 bg-night sm:grid-cols-[13.5rem_minmax(0,1fr)]">
+            <span aria-hidden className="relative isolate flex h-32 items-center justify-center overflow-hidden bg-gradient-to-br from-volt-deep to-volt-mid sm:h-auto sm:min-h-52">
+              <span className="glow-blob absolute -end-10 -top-10 -z-10 h-44 w-44" />
+              <CarIcon className="h-16 w-16 text-white/85" />
+              <span className="absolute inset-x-6 bottom-7 border-t-2 border-dashed border-white/30" />
+            </span>
+            <div className="flex min-w-0 flex-col justify-center gap-4 p-5 sm:p-6">
               <div>
-                <h2 className="font-bold leading-tight">{m.noTripTitle}</h2>
-                <p className="mt-1 text-sm text-fg/60">{m.noTripText}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-fg/55">{m.nextTitle}</p>
+                <h2 className="font-display mt-1.5 text-3xl font-extrabold leading-none tracking-tight">{m.noTripTitle}</h2>
+                <p className="mt-2 max-w-md text-fg/60">{m.noTripText}</p>
               </div>
+              <Link href={`/${lang}/cars`} className="on-volt inline-flex h-11 items-center gap-2 self-start rounded-2xl bg-volt px-5 text-sm font-bold text-white transition-colors hover:bg-volt-soft">{m.browseCars} <span aria-hidden className="rtl:rotate-180">→</span></Link>
             </div>
-            <Link href={`/${lang}/cars`} className="self-start rounded-full border border-fg/15 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-fg/10 sm:self-auto">{m.browseCars}</Link>
           </div>
         )}
         {/* What the renter spent, in a card of its own, with the way to book again */}
