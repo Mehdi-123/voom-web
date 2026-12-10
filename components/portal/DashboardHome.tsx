@@ -16,6 +16,7 @@ import { ErrorNote, GhostButton, PrimaryButton, Spinner } from "@/components/por
 import { LANES, isDone, laneLabels } from "@/components/portal/BookingsAgenda";
 import { dayRole, dayStart, expireOverdue, isOverdue } from "@/lib/booking-state";
 import ReviewNotice from "@/components/portal/ReviewNotice";
+import { localizedCityName } from "@/lib/cities";
 
 const REQUESTS_OPEN = "voom-requests-open";
 
@@ -142,7 +143,7 @@ function AgencyOverview() {
             <p className="text-xs font-bold uppercase tracking-wider text-fg/50">{o.eyebrow}</p>
             <h1 className="font-display mt-0.5 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{agency.name}</h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg/60">
-              <span>{agency.city}</span>
+              <span>{localizedCityName(agency.city, lang)}</span>
               <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
             </p>
           </div>

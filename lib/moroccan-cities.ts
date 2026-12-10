@@ -83,3 +83,19 @@ export const MOROCCAN_CITIES: string[] = [
   "Youssoufia",
   "Zagora",
 ];
+
+/** The same cities in Arabic, for the ones that are not among the main cities (those carry their names in lib/cities.ts). */
+export const ARABIC_CITY_NAMES: Record<string, string> = {
+  "Al Hoceima": "الحسيمة", "Arfoud": "أرفود", "Asilah": "أصيلة", "Assa": "آسا", "Azilal": "أزيلال", "Azrou": "أزرو",
+  "Aïn Harrouda": "عين حرودة", "Aïn Melloul": "عين ملول", "Aït Melloul": "آيت ملول", "Ben Guerir": "بنجرير", "Ben Slimane": "بن سليمان",
+  "Beni Enzar": "بني أنصار", "Berkane": "بركان", "Berrechid": "برشيد", "Biougra": "بيوكرى", "Boujdour": "بوجدور", "Bouskoura": "بوسكورة",
+  "Béni Mellal": "بني ملال", "Chefchaouen": "شفشاون", "Chichaoua": "شيشاوة", "Dakhla": "الداخلة", "Demnate": "دمنات", "Driouch": "الدريوش",
+  "El Aioun": "العيون الشرقية", "El Jadida": "الجديدة", "El Kelaa des Sraghna": "قلعة السراغنة", "Errachidia": "الرشيدية", "Figuig": "فجيج",
+  "Fnideq": "الفنيدق", "Guelmim": "كلميم", "Guercif": "كرسيف", "Ifrane": "إفران", "Imzouren": "إمزورن", "Inzegane": "إنزكان", "Jerada": "جرادة",
+  "Kasba Tadla": "قصبة تادلة", "Khouribga": "خريبكة", "Khémisset": "الخميسات", "Ksar El Kébir": "القصر الكبير", "Larache": "العرائش",
+  "Laâyoune": "العيون", "M'diq": "المضيق", "Martil": "مرتيل", "Midelt": "ميدلت", "Mohammédia": "المحمدية", "Nador": "الناظور",
+  "Oued Zem": "وادي زم", "Ouezzane": "وزان", "Oulad Teima": "أولاد تايمة", "Rissani": "الريصاني", "Safi": "آسفي", "Salé": "سلا", "Sefrou": "صفرو",
+  "Settat": "سطات", "Sidi Ifni": "سيدي إفني", "Sidi Kacem": "سيدي قاسم", "Sidi Slimane": "سيدي سليمان", "Smara": "السمارة",
+  "Souk El Arbaa": "سوق الأربعاء الغرب", "Tan-Tan": "طانطان", "Taourirt": "تاوريرت", "Targuist": "تارجيست", "Taroudant": "تارودانت",
+  "Tata": "طاطا", "Taza": "تازة", "Temara": "تمارة", "Tirhanimine": "تيرحنيمين", "Tiznit": "تيزنيت", "Youssoufia": "اليوسفية", "Zagora": "زاكورة",
+};

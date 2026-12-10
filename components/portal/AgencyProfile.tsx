@@ -9,10 +9,11 @@ import { Loading, StatusBadge } from "./dash-ui";
 import { AppOnlyNote, ProfileHero, ProfilePage, ProfileRow } from "./ProfileParts";
 import ProfileDetails from "./ProfileDetails";
 import SecurityCard from "./SecurityCard";
+import { localizedCityName } from "@/lib/cities";
 
 export default function AgencyProfile() {
   const { agency, user, refresh } = useAuth();
-  const { dict } = useDash();
+  const { dict, lang } = useDash();
   const t = dict.dash;
   const p = t.profile;
   const [logoBusy, setLogoBusy] = useState(false);
@@ -54,14 +55,14 @@ export default function AgencyProfile() {
   return (
     <ProfilePage>
       <ProfileHero name={agency.name} image={agency.logo_url} square title={p.changeLogo} onPick={changeLogo} busy={logoBusy} error={logoError}>
-        <span>{agency.city}</span>
+        <span>{localizedCityName(agency.city, lang)}</span>
         <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
       </ProfileHero>
 
       <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
         <ProfileDetails title={p.detailsTitle} nameLabel={p.name} name={agency.name} phone={agency.phone} phoneRequired onSave={saveDetails}>
           <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-fg/45">{p.fixedTitle}</p>
-          <ProfileRow label={p.city}>{agency.city}</ProfileRow>
+          <ProfileRow label={p.city}>{localizedCityName(agency.city, lang)}</ProfileRow>
           <ProfileRow label={p.address}>{agency.address ?? "—"}</ProfileRow>
           <ProfileRow label={p.registration}>{agency.registration_number ?? "—"}</ProfileRow>
         </ProfileDetails>

@@ -16,6 +16,7 @@ import { Loading, PageHeader } from "./dash-ui";
 import { ErrorNote, Field, GhostButton, PrimaryButton, TextInput } from "./ui";
 import { CategoryIcon, LineIcon } from "./CarFormIcons";
 import PhotoCropper from "./PhotoCropper";
+import { localizedCityName } from "@/lib/cities";
 
 const MAX_PHOTOS = 8;
 const THIS_YEAR = new Date().getFullYear();
@@ -365,7 +366,7 @@ export default function CarForm() {
               </div>
               <div className="space-y-2 p-5">
                 <h3 className={`font-display text-2xl font-extrabold leading-tight tracking-tight ${title ? "" : "text-ink/30"}`}>{title || f.namePending}</h3>
-                <p className="text-sm text-muted">{year} · {agency.city}</p>
+                <p className="text-sm text-muted">{year} · {localizedCityName(agency.city, lang)}</p>
                 <p className="text-sm text-muted">{[labels.transmission[transmission as keyof typeof labels.transmission], labels.fuel[fuel as keyof typeof labels.fuel], `${seats} ${dict.car.seats.toLowerCase()}`].join(" · ")}</p>
                 <p className="pt-1"><span className="font-display text-2xl font-extrabold text-volt-mid">{priceNumber > 0 ? formatPrice(priceNumber, lang) : "—"}</span> <span className="text-sm text-muted">{dict.car.perDay}</span></p>
               </div>

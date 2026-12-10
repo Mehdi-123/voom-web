@@ -14,6 +14,7 @@ import { ProfileRow } from "./ProfileParts";
 import { expireOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
 import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
 import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
+import { localizedCityName } from "@/lib/cities";
 
 type Booking = { id: string; car_id: string; agency_id: string; date_from: string; date_to: string; total_days: number; price_per_day: number; service_fee: number; total_price: number; status: string; created_at: string; cancelled_by: string | null; cancellation_reason: string | null };
 type Car = { make: string; model: string; year: number; images: string[] | null };
@@ -217,7 +218,7 @@ export default function CustomerBookingDetail() {
               {agency.is_verified ? <span className="shrink-0 text-xs font-bold text-go">✓ {m.verified}</span> : null}
             </div>
             <dl className="mt-3">
-              <ProfileRow label={t.profile.city}>{agency.city}</ProfileRow>
+              <ProfileRow label={t.profile.city}>{localizedCityName(agency.city, lang)}</ProfileRow>
               {agency.review_count ? <ProfileRow label={m.agencyRating}><span className="flex items-center justify-end gap-2"><Stars value={agency.rating ?? 0} className="h-3.5 w-3.5" /><span className="tabular-nums">{Number(agency.rating ?? 0).toFixed(1)}</span><span className="text-sm font-medium text-fg/55">({agency.review_count})</span></span></ProfileRow> : null}
               {agency.address ? <ProfileRow label={m.address}>{agency.address}</ProfileRow> : null}
               {agency.phone && (status === "confirmed" || status === "active") ? <ProfileRow label={m.callAgency}><a href={`tel:${agency.phone.replace(/\s/g, "")}`} dir="ltr" className="hover:text-volt-soft">{agency.phone}</a></ProfileRow> : null}

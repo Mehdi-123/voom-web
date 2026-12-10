@@ -11,6 +11,7 @@ import { useDash } from "@/components/portal/DashContext";
 import { Empty, Loading, PageHeader, Switch } from "@/components/portal/dash-ui";
 import { ErrorNote, GhostButton, PrimaryButton } from "@/components/portal/ui";
 import { AlertIcon, CarIcon, ExternalIcon, PlusIcon, StarIcon } from "@/components/Icons";
+import { localizedCityName } from "@/lib/cities";
 
 export default function FleetList() {
   const { agency } = useAuth();
@@ -93,7 +94,7 @@ export default function FleetList() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="font-display truncate text-2xl font-extrabold leading-tight">{car.make} {car.model}</h2>
-                        <p className="mt-0.5 text-sm text-fg/55">{car.year} · {car.city}</p>
+                        <p className="mt-0.5 text-sm text-fg/55">{car.year} · {localizedCityName(car.city, lang)}</p>
                       </div>
                       <p className="font-display shrink-0 text-xl font-extrabold text-volt-soft">{formatPrice(car.price_per_day, lang)}<span className="ms-1 text-xs font-normal text-fg/50">{dict.car.perDay}</span></p>
                     </div>

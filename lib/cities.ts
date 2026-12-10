@@ -1,4 +1,4 @@
-import { MOROCCAN_CITIES } from "./moroccan-cities";
+import { ARABIC_CITY_NAMES, MOROCCAN_CITIES } from "./moroccan-cities";
 
 /** The main cities, with a slug and a name in each language. */
 export const CITIES = [
@@ -28,7 +28,7 @@ export function citySlugFor(name: string): string | undefined {
 /** The city's name in the reader's language; a city we have no translation for keeps the name stored with the car. */
 export function localizedCityName(name: string, lang: "fr" | "ar" | "en"): string {
   const slug = citySlugFor(name);
-  return CITIES.find((c) => c.slug === slug)?.names[lang] ?? name;
+  return CITIES.find((c) => c.slug === slug)?.names[lang] ?? (lang === "ar" ? ARABIC_CITY_NAMES[name] : undefined) ?? name;
 }
 
 export type CityOption = { key: string; label: string };
@@ -40,6 +40,7 @@ export type CityOption = { key: string; label: string };
  */
 export function cityOptions(lang: "fr" | "ar" | "en", keys: "slug" | "name" = "slug"): CityOption[] {
   const main = CITIES.map((c) => ({ key: keys === "slug" ? c.slug : c.name, label: c.names[lang] }));
-  const others = MOROCCAN_CITIES.filter((name) => !citySlugFor(name)).map((name) => ({ key: name, label: name }));
-  return [...main, ...others.sort((a, b) => a.label.localeCompare(b.label, "fr"))];
+  // The others read in the language of the page too, and are sorted the way that language sorts
+  const others = MOROCCAN_CITIES.filter((name) => !citySlugFor(name)).map((name) => ({ key: name, label: lang === "ar" ? ARABIC_CITY_NAMES[name] ?? name : name }));
+  return [...main, ...others.sort((a, b) => a.label.localeCompare(b.label, lang === "ar" ? "ar" : "fr"))];
 }
