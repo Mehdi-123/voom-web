@@ -113,7 +113,7 @@ export default function CustomerBookingDetail() {
       <BackLink label={t.common.back} href={`/${lang}/dashboard`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {m.title}</BackLink>
 
       {/* The car and the dates, with the money beside it */}
-      <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <BookingCover
           photo={photo}
           title={car ? `${car.make} ${car.model}` : b.title}
@@ -136,7 +136,7 @@ export default function CustomerBookingDetail() {
         />
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Where it stands, what it means, and what you can do */}
         <section className={section}>
           <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>

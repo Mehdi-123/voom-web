@@ -95,7 +95,7 @@ export default function ReviewDetail({ kind }: { kind: Kind }) {
 
       {detail.reason ? <div className="mb-6"><Card><p className="text-xs font-bold uppercase tracking-wider text-fg/50">{t.reasonLabel}</p><p className="mt-1">{detail.reason}</p></Card></div> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div>
           <h2 className="mb-4 text-xs font-bold uppercase tracking-wider text-fg/60">{t.documents}</h2>
           {detail.docs.length === 0 ? <Card><p className="text-sm text-fg/55">{t.photoUnavailable}</p></Card> : null}

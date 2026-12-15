@@ -19,7 +19,7 @@ export default function SecurityCard({ email }: { email: string }) {
         {open ? null : (
           <ProfileRow label={p.security}>
             <span className="flex items-center gap-3">
-              {done ? <span className="text-sm font-semibold text-go">✓ {p.passwordUpdated}</span> : <span aria-hidden className="tracking-widest text-fg/60">••••••••</span>}
+              {done ? <span className="text-sm font-semibold text-go">✓ {p.passwordUpdated}</span> : <span aria-hidden className="hidden whitespace-nowrap tracking-widest text-fg/60 sm:inline">••••••••</span>}
               <SectionButton onClick={() => { setDone(false); setOpen(true); }}>{p.changePassword}</SectionButton>
             </span>
           </ProfileRow>

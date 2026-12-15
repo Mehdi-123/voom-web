@@ -31,8 +31,8 @@ export function BookingLine({ href, photo, title, subtitle, price, lang, status,
         {photo ? <Image src={photo} alt="" fill sizes="64px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{title}</span>
-        {subtitle ? <span className="block truncate text-sm text-fg/55">{subtitle}</span> : null}
+        <span className="block font-bold max-sm:line-clamp-2 sm:truncate">{title}</span>
+        {subtitle ? <span className="block text-sm text-fg/55 max-sm:line-clamp-2 sm:truncate">{subtitle}</span> : null}
         {note ? <span className={`mt-0.5 block text-xs font-bold ${tone}`}>{note}</span> : null}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5">

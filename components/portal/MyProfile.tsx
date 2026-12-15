@@ -59,7 +59,7 @@ export default function MyProfile() {
         <span>{user.email}</span>
       </ProfileHero>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
           <IdentityCard />
           <ProfileDetails title={m.detailsTitle} nameLabel={m.name} name={renter.name ?? ""} phone={renter.phone} onSave={saveDetails} />

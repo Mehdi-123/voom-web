@@ -30,9 +30,9 @@ export function ProfileHero({ name, image, square, title, onPick, busy, error, c
   return (
     <section className="overflow-hidden rounded-[2rem] border border-fg/10 bg-night">
       <div aria-hidden className="h-28 bg-gradient-to-br from-volt-deep to-volt-mid sm:h-36" />
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-4 px-6 pb-7 sm:px-8">
-        <div className="relative -mt-14 shrink-0 sm:-mt-16">
-          <span className={`relative flex h-28 w-28 items-center justify-center overflow-hidden bg-night ring-4 ring-night sm:h-32 sm:w-32 ${shape}`}>
+      <div className="flex flex-col items-start gap-x-6 gap-y-3 px-5 pb-6 sm:flex-row sm:flex-wrap sm:items-end sm:gap-y-4 sm:px-8 sm:pb-7">
+        <div className="relative -mt-12 shrink-0 sm:-mt-16">
+          <span className={`relative flex h-24 w-24 items-center justify-center overflow-hidden bg-night ring-4 ring-night sm:h-32 sm:w-32 ${shape}`}>
             {image ? <Image src={image} alt="" fill sizes="128px" unoptimized className="object-cover" /> : <Initial name={name} className="h-full w-full !rounded-none text-5xl" />}
             {busy ? <span className="absolute inset-0 flex items-center justify-center bg-night/60"><Spinner className="h-7 w-7" /></span> : null}
           </span>
@@ -45,8 +45,8 @@ export function ProfileHero({ name, image, square, title, onPick, busy, error, c
             </>
           ) : null}
         </div>
-        <div className="min-w-0 flex-1 pt-1 sm:pt-4">
-          <h1 className="font-display text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{name ?? dict.dash.customer.title}</h1>
+        <div className="min-w-0 sm:flex-1 sm:pt-4">
+          <h1 className="font-display line-clamp-2 text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">{name ?? dict.dash.customer.title}</h1>
           {children ? <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-fg/60">{children}</div> : null}
         </div>
       </div>

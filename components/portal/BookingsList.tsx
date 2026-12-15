@@ -139,9 +139,9 @@ export default function BookingsList() {
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.bookings.search} aria-label={t.bookings.search} className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-fg/15 bg-fg/5 px-5 text-base outline-none placeholder:text-fg/40 focus:border-volt sm:max-w-sm" />
       </div>
       {/* Each status is a card with its number: the filter is also the summary of the business */}
-      <div role="group" aria-label={t.bookings.statusLabel} className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+      <div role="group" aria-label={t.bookings.statusLabel} className="no-scrollbar -mx-4 mb-6 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-7">
         {FILTERS.map((f) => (
-          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`rounded-2xl border p-3.5 text-start transition-colors max-sm:first:col-span-2 ${filter === f ? "border-volt bg-volt/10 ring-1 ring-volt" : "border-fg/10 bg-night hover:bg-fg/[0.04]"}`}>
+          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`rounded-2xl border p-3.5 text-start transition-colors max-sm:min-w-[7.5rem] max-sm:shrink-0 ${filter === f ? "border-volt bg-volt/10 ring-1 ring-volt" : "border-fg/10 bg-night hover:bg-fg/[0.04]"}`}>
             <span className="font-display block text-2xl font-extrabold leading-none tabular-nums">{countOf(f)}</span>
             <span className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-fg/65">
               {f === "all" ? null : <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[f]}`} />}
@@ -161,7 +161,7 @@ export default function BookingsList() {
       ) : null}
 
       {view === "calendar" ? (
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
           <MonthCalendar month={month} onMonth={setMonth} selected={selected} onSelect={chooseDay} today={today} bookings={shown} withClosed={closedFilter} />
           <div ref={panel} className="scroll-mt-20 xl:sticky xl:top-8">
             <DayPanel day={selected} today={today} bookings={shown} onDay={chooseDay} withClosed={closedFilter} />

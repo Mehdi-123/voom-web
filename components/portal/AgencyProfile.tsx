@@ -59,7 +59,7 @@ export default function AgencyProfile() {
         <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
       </ProfileHero>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <ProfileDetails title={p.detailsTitle} nameLabel={p.name} name={agency.name} phone={agency.phone} phoneRequired onSave={saveDetails}>
           <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-fg/45">{p.fixedTitle}</p>
           <ProfileRow label={p.city}>{localizedCityName(agency.city, lang)}</ProfileRow>

@@ -105,7 +105,7 @@ export default function CustomerHome() {
       {identity && (identity.status === "none" || identity.status === "rejected") ? <IdentityCard /> : null}
 
       {/* The next trip, drawn as its route, with the numbers of the renter beside it */}
-      <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {trip ? (
           <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="group grid overflow-hidden rounded-3xl border border-fg/10 bg-night transition-shadow duration-500 hover:shadow-lg hover:shadow-black/5 sm:grid-cols-[13.5rem_minmax(0,1fr)]">
             <span className="relative isolate flex h-40 items-start bg-gradient-to-br from-volt-deep to-volt-mid p-3 sm:h-auto sm:min-h-52">

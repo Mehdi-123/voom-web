@@ -77,7 +77,7 @@ export default function FleetList() {
             const onSite = car.is_available && agency?.approval_status === "approved";
             return (
               <article key={car.id} className="flex flex-col overflow-hidden rounded-3xl border border-fg/10 bg-night">
-                <div className="relative aspect-[16/10] bg-fg/5">
+                <div className="relative aspect-[2/1] bg-fg/5 sm:aspect-[16/10]">
                   {car.images?.[0]
                     ? <Image src={car.images[0]} alt={`${car.make} ${car.model}`} fill sizes="(min-width: 1280px) 30vw, 50vw" className={`object-cover transition-opacity ${car.is_available ? "" : "opacity-50"}`} />
                     : <span className="absolute inset-0 flex items-center justify-center text-fg/20"><CarIcon className="h-14 w-14" /></span>}

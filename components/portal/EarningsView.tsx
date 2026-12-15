@@ -92,7 +92,7 @@ export default function EarningsView() {
 
       {inPeriod.length === 0 ? <Empty>{t.none}</Empty> : (
         <div className="space-y-6">
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <section className={card}>
               <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/60">{t.topCars}</h2>
               <ol className="space-y-1">
@@ -101,13 +101,13 @@ export default function EarningsView() {
                   return (
                     <li key={`${car?.make}${car?.model}${i}`} className={`flex items-center rounded-2xl ${first ? "gap-3.5 bg-volt/[0.09] p-3" : "gap-3.5 p-2.5"}`}>
                       <span className={`shrink-0 text-center font-display font-extrabold ${first ? "w-5 text-xl text-volt-soft" : "w-5 text-xl text-fg/40"}`}>{i + 1}</span>
-                      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-fg/10 text-fg/30 ${first ? "h-14 w-20 rounded-xl" : "h-11 w-14 rounded-xl"}`}>
+                      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-fg/10 text-fg/30 ${first ? "h-12 w-16 rounded-xl sm:h-14 sm:w-20" : "h-11 w-14 rounded-xl"}`}>
                         {car?.images?.[0] ? <Image src={car.images[0]} alt="" fill sizes="112px" className="object-cover" /> : <CarIcon className="h-5 w-5" />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-baseline justify-between gap-3">
-                          <span className={`truncate font-bold ${first ? "text-lg" : ""}`}>{car ? `${car.make} ${car.model}` : "—"}</span>
-                          <span className={`font-display shrink-0 font-extrabold ${first ? "text-xl" : ""}`}>{formatPrice(sum, lang)}</span>
+                        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                          <span className={`min-w-0 truncate font-bold ${first ? "sm:text-lg" : ""}`}>{car ? `${car.make} ${car.model}` : "—"}</span>
+                          <span className={`font-display shrink-0 font-extrabold ${first ? "sm:text-xl" : ""}`}>{formatPrice(sum, lang)}</span>
                         </span>
                         <span className={`block text-fg/55 ${first ? "text-[13px]" : "text-xs"}`}>{fill(t.rentals, { n: trips })}</span>
                         <span className={`block overflow-hidden rounded-full bg-fg/10 ${first ? "mt-2 h-1.5" : "mt-1.5 h-1.5"}`}><span className="block h-full rounded-full bg-volt" style={{ width: `${Math.max(6, (sum / best[0].sum) * 100)}%` }} /></span>
