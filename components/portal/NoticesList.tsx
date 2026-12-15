@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { fill } from "@/lib/i18n";
-import { BellIcon, CalendarIcon, CheckIcon, CloseIcon, ShieldIcon, StarIcon } from "@/components/Icons";
+import { BellIcon, CalendarIcon, CarIcon, CheckIcon, CloseIcon, ShieldIcon, StarIcon } from "@/components/Icons";
 import { useDash } from "./DashContext";
 import { Initial, Loading, timeAgo } from "./dash-ui";
 import type { Notice } from "./notifications";
@@ -21,6 +21,7 @@ function iconOf(type: string | undefined, className: string) {
   if (type === "completed") return <StarIcon className={className} />;
   if (type?.startsWith("review_")) return <ShieldIcon className={className} />;
   if (type === "new_request") return <CalendarIcon className={className} />;
+  if (type === "picked_up") return <CarIcon className={className} />;
   return <BellIcon className={className} />;
 }
 

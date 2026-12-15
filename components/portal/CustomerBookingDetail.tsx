@@ -140,8 +140,13 @@ export default function CustomerBookingDetail() {
         {/* Where it stands, what it means, and what you can do */}
         <section className={section}>
           <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
-          {stopped ? (
-            <div className={`rounded-2xl px-5 py-4 ${status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+          {status === "no_show" ? (
+            <>
+              <BookingProgress status="confirmed" failedAt={2} labels={[b.stepRequested, b.stepConfirmed, t.status.no_show, b.stepCompleted]} />
+              <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold leading-snug text-danger">{message}</p>
+            </>
+          ) : stopped ? (
+            <div className="rounded-2xl bg-fg/10 px-5 py-4">
               <p className="font-semibold">{message}</p>
               {givenReason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{givenReason}</span></p> : null}
             </div>

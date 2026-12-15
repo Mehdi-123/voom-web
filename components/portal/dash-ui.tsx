@@ -166,20 +166,23 @@ export function Initial({ name, src, className = "h-12 w-12 text-xl" }: { name: 
 
 const STEPS = ["pending", "confirmed", "active", "completed"] as const;
 
-/** Requested, confirmed, picked up, completed: how far a booking got. */
-export function BookingProgress({ status, labels }: { status: string; labels: [string, string, string, string] }) {
-  const index = STEPS.indexOf(status as (typeof STEPS)[number]);
+/** Requested, confirmed, picked up, completed: how far a booking got. With `failedAt`, the steps before it are done, that step is crossed out in red, and the ones after it are left grey. */
+export function BookingProgress({ status, labels, failedAt }: { status: string; labels: [string, string, string, string]; failedAt?: number }) {
+  const index = failedAt !== undefined ? failedAt - 1 : STEPS.indexOf(status as (typeof STEPS)[number]);
   return (
     <ol className="flex items-start">
-      {STEPS.map((step, i) => (
-        <li key={step} className="flex flex-1 flex-col items-center gap-2 text-center">
-          <span className="relative flex w-full items-center justify-center">
-            {i > 0 ? <span aria-hidden className={`absolute end-1/2 top-1/2 z-0 h-0.5 w-full -translate-y-1/2 ${i <= index ? "bg-go" : "bg-fg/15"}`} /> : null}
-            <span className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${i <= index ? "bg-go text-white" : "border-2 border-fg/20 bg-night text-fg/40"}`}>{i <= index ? "✓" : i + 1}</span>
-          </span>
-          <span className={`text-xs font-semibold ${i <= index ? "" : "text-fg/45"}`}>{labels[i]}</span>
-        </li>
-      ))}
+      {STEPS.map((step, i) => {
+        const failed = i === failedAt;
+        return (
+          <li key={step} className="flex flex-1 flex-col items-center gap-2 text-center">
+            <span className="relative flex w-full items-center justify-center">
+              {i > 0 ? <span aria-hidden className={`absolute end-1/2 top-1/2 z-0 h-0.5 w-full -translate-y-1/2 ${failed ? "bg-danger" : i <= index ? "bg-go" : "bg-fg/15"}`} /> : null}
+              <span className={`relative z-10 flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${failed ? "bg-danger text-white" : i <= index ? "bg-go text-white" : "border-2 border-fg/20 bg-night text-fg/40"}`}>{failed ? "✕" : i <= index ? "✓" : i + 1}</span>
+            </span>
+            <span className={`text-xs font-semibold ${failed ? "font-bold text-danger" : i <= index ? "" : "text-fg/45"}`}>{labels[i]}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

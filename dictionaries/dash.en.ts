@@ -172,7 +172,11 @@ const dash: typeof dashFr = {
     allBack: "All back",
     stillOut: "None back yet",
     nextReturn: "Next return: {date}",
-    noneOut: "No car out"
+    noneOut: "No car out",
+    statWeek: "requests received this week",
+    statConfirmed: "confirmed bookings ahead",
+    statLast: "last request received",
+    statNever: "No request yet"
   },
   bookings: {
     search: "Search by customer or car",

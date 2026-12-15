@@ -117,6 +117,11 @@ function AgencyOverview() {
     { label: labels.return, status: "active", value: left("return"), dot: "bg-info", note: progress("return", o.noneToday, o.allBack, o.backAlready, o.stillOut) },
     { label: o.active, status: "active", value: activeNow, dot: "bg-white/60", note: nextBack ? fill(o.nextReturn, { date: shortDate(nextBack.date_to, lang) }) : o.noneOut },
   ];
+  // The quiet card: what came in this week, what is booked ahead, and when the last request arrived
+  const received = bookings.filter((b) => new Date(b.created_at).getTime() >= today - 6 * 86_400_000).length;
+  const aheadConfirmed = bookings.filter((b) => b.status === "confirmed" && dayStart(b.date_to) >= today).length;
+  const newest = bookings.reduce<string | null>((last, b) => (!last || b.created_at > last ? b.created_at : last), null);
+  const calm: [string, string][] = [[String(received), o.statWeek], [String(aheadConfirmed), o.statConfirmed], [newest ? timeAgo(newest, lang, stamp) : o.statNever, o.statLast]];
   // How much of today's handing over and taking back is already done
   const handoversTotal = total("pickup") + total("return");
   const handoversDone = todays.filter((i) => (i.role === "pickup" || i.role === "return") && isDone(i.role, i.b.status)).length;
@@ -185,12 +190,22 @@ function AgencyOverview() {
         <div className="space-y-8">
           {/* Requests waiting: a slim bar with who is asking, and the requests unfold under it */}
           {pending.length === 0 ? (
-            <section className="flex items-center gap-4 rounded-3xl border border-fg/10 bg-night p-4 sm:p-5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-go text-page"><CheckIcon className="h-3.5 w-3.5" /></span>
-              <div>
-                <p className="font-bold">{o.noneTitle}</p>
-                <p className="text-sm text-fg/60">{o.noneHint}</p>
+            <section className="space-y-5 rounded-3xl border border-fg/10 bg-night p-5 sm:p-6">
+              <div className="flex items-center gap-3.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-go/15 text-go"><CheckIcon className="h-4 w-4" /></span>
+                <div>
+                  <p className="font-display text-xl font-extrabold leading-tight">{o.noneTitle}</p>
+                  <p className="text-sm text-fg/60">{o.noneHint}</p>
+                </div>
               </div>
+              <dl className="grid gap-2.5 sm:grid-cols-3">
+                {calm.map(([value, label]) => (
+                  <div key={label} className="min-w-0 rounded-2xl bg-fg/[0.05] px-4 py-3">
+                    <dd className="font-display truncate text-2xl font-extrabold leading-none tabular-nums first-letter:uppercase">{value}</dd>
+                    <dt className="mt-1.5 text-xs text-fg/60">{label}</dt>
+                  </div>
+                ))}
+              </dl>
             </section>
           ) : (
             <section className="rounded-3xl border border-fg/10 bg-night">

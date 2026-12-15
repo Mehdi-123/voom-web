@@ -170,7 +170,11 @@ const dash = {
     allBack: "Toutes de retour",
     stillOut: "Aucune de retour pour l'instant",
     nextReturn: "Prochain retour : {date}",
-    noneOut: "Aucune voiture dehors"
+    noneOut: "Aucune voiture dehors",
+    statWeek: "demandes reçues cette semaine",
+    statConfirmed: "réservations confirmées à venir",
+    statLast: "dernière demande reçue",
+    statNever: "Aucune demande"
   },
   bookings: {
     search: "Rechercher un client ou une voiture",

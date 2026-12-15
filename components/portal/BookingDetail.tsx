@@ -186,10 +186,15 @@ export default function BookingDetail() {
           {/* Where it stands */}
           <section className={section}>
             <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
-            {stopped ? (
-              <div className={`rounded-2xl px-5 py-4 ${booking.status === "no_show" ? "bg-danger/15 text-danger" : "bg-fg/10"}`}>
+            {booking.status === "no_show" ? (
+              <>
+                <BookingProgress status="confirmed" failedAt={2} labels={[b.stepRequested, b.stepConfirmed, b.noShow, b.stepCompleted]} />
+                <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold leading-snug text-danger">{b.sayNoShow}</p>
+              </>
+            ) : stopped ? (
+              <div className="rounded-2xl bg-fg/10 px-5 py-4">
                 <p className="font-semibold">
-                  {status === "expired" ? b.expired : booking.status === "no_show" ? t.status.no_show : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
+                  {status === "expired" ? b.expired : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
                 </p>
                 {reason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{reason}</span></p> : null}
               </div>

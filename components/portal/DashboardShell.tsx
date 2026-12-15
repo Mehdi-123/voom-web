@@ -242,8 +242,8 @@ export default function DashboardShell({ lang, dict, children }: { lang: Locale;
         </div>
 
         <div className="min-w-0 flex-1">
-          {/* Phone top bar: the mark, the inbox, and one account button that holds the rest */}
-          <header className={`${soften} transition-[filter] duration-200 topbar sticky top-0 z-30 flex items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 py-3 lg:hidden`}>
+          {/* Phone top bar: the mark, the inbox, and one account button that holds the rest. It keeps its left-to-right order in Arabic too: the mark stays on the left */}
+          <header dir="ltr" className={`${soften} transition-[filter] duration-200 topbar sticky top-0 z-30 flex items-center justify-between gap-2 !rounded-none !border-x-0 !border-t-0 px-4 py-3 lg:hidden`}>
             <Link href={`/${lang}`} aria-label="Voom" className="shrink-0">
               <span className="hidden min-[420px]:block"><Logo tone={logoTone} height={24} /></span>
               <Image src={`/voom-mark-${logoTone}.svg`} alt="Voom" width={52} height={24} unoptimized className="h-6 w-auto min-[420px]:hidden" />
@@ -256,7 +256,7 @@ export default function DashboardShell({ lang, dict, children }: { lang: Locale;
           {account ? (
             <>
               <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setAccount(false)} />
-              <div className="menu-in glass fixed end-3 top-[4.25rem] z-50 w-80 rounded-3xl bg-night! p-3 shadow-2xl shadow-black/40 lg:hidden">{accountPanel}</div>
+              <div className="menu-in glass fixed right-3 top-[4.25rem] z-50 w-80 rounded-3xl bg-night! p-3 shadow-2xl shadow-black/40 lg:hidden">{accountPanel}</div>
             </>
           ) : null}
 

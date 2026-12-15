@@ -172,7 +172,11 @@ const dash: typeof dashFr = {
     allBack: "عادت كلها",
     stillOut: "لم تعد أي سيارة بعد",
     nextReturn: "الإرجاع القادم: {date}",
-    noneOut: "لا توجد سيارة خارجًا"
+    noneOut: "لا توجد سيارة خارجًا",
+    statWeek: "طلبات وصلت هذا الأسبوع",
+    statConfirmed: "حجوزات مؤكدة قادمة",
+    statLast: "آخر طلب وصل",
+    statNever: "لا توجد طلبات بعد"
   },
   bookings: {
     search: "ابحث عن عميل أو سيارة",
