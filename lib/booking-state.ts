@@ -49,3 +49,13 @@ export function dayRole(status: string, dateFrom: string, dateTo: string, day: n
   if (status === "pending") return from === day ? "request" : null;
   return from === day ? "pickup" : to === day ? "return" : "ongoing";
 }
+
+/** How a booking that did not go through ended, and at which step of the progress it stopped (1: before it was confirmed, 2: after). */
+export type StopKind = "expired" | "declined" | "agency" | "customer";
+export function stopKind(shown: string, by: string | null | undefined, reason: string | null | undefined): StopKind {
+  if (shown === "expired" || by === "system") return "expired";
+  if (reason === "agency_declined") return "declined";
+  return by === "customer" ? "customer" : "agency";
+}
+/** A renter who cancels, a request that expires or is declined stop at the second step; only an agency cancelling stops after it was confirmed. */
+export const stopStep = (kind: StopKind) => (kind === "agency" ? 2 : 1);

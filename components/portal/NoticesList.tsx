@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { fill } from "@/lib/i18n";
-import { BellIcon, CalendarIcon, CarIcon, CheckIcon, CloseIcon, ShieldIcon, StarIcon } from "@/components/Icons";
+import { BellIcon, BellOffIcon, CalendarIcon, CarIcon, CheckIcon, CloseIcon, ShieldIcon, StarIcon } from "@/components/Icons";
 import { useDash } from "./DashContext";
 import { Initial, Loading, timeAgo } from "./dash-ui";
 import type { Notice } from "./notifications";
@@ -100,7 +100,7 @@ export default function NoticesList() {
 
       {groups.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-6 py-24 text-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-volt/10 text-volt"><BellIcon className="h-9 w-9" /></span>
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-fg/[0.06] text-fg/45"><BellOffIcon className="h-9 w-9" /></span>
           <p className="font-display text-xl font-extrabold">{filter === "unread" ? t.emptyUnread : t.empty}</p>
         </div>
       ) : (

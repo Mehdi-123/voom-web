@@ -8,10 +8,10 @@ import { sb } from "@/lib/supabase-browser";
 import { formatPrice } from "@/lib/i18n";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Initial, Loading, StarPicker, Stars } from "./dash-ui";
+import { BookingProgress, Initial, Loading, StarPicker, Stars, StoppedProgress } from "./dash-ui";
 import { BookingCover, PaymentCard } from "./BookingCards";
 import { ProfileRow } from "./ProfileParts";
-import { expireOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
+import { expireOverdue, shownStatus, startOfToday, stopKind, stopStep } from "@/lib/booking-state";
 import { CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
 import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
 import { localizedCityName } from "@/lib/cities";
@@ -103,7 +103,10 @@ export default function CustomerBookingDetail() {
   const duration = booking.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(booking.total_days));
   const photo = car?.images?.[0];
   const stopped = status === "cancelled" || status === "no_show" || status === "expired";
-  const givenReason = status === "cancelled" ? cancelReasonLabel(booking.cancellation_reason, m.reasons) : null;
+  const givenReason = status === "cancelled" ? cancelReasonLabel(booking.cancellation_reason, m.reasons, b.agencyReasons) : null;
+  const kind = stopKind(status, booking.cancelled_by, booking.cancellation_reason);
+  const stoppedLabel = { expired: b.expired, declined: b.stepDeclined, agency: b.stepCancelled, customer: b.stepCancelled }[kind];
+  const stoppedSentence = { expired: b.sayExpired, declined: m.stDeclined, agency: m.stByAgency, customer: m.stCancelled }[kind];
 
   const dot = { pending: "bg-warn", confirmed: "bg-volt", active: "bg-info", completed: "bg-go" }[status] ?? "bg-fg/40";
   const section = "rounded-3xl border border-fg/10 bg-night p-5 sm:p-6";
@@ -141,15 +144,9 @@ export default function CustomerBookingDetail() {
         <section className={section}>
           <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
           {status === "no_show" ? (
-            <>
-              <BookingProgress status="confirmed" failedAt={2} labels={[b.stepRequested, b.stepConfirmed, t.status.no_show, b.stepCompleted]} />
-              <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold leading-snug text-danger">{message}</p>
-            </>
+            <StoppedProgress failedAt={2} labels={[b.stepRequested, b.stepConfirmed, t.status.no_show, b.stepCompleted]} sentence={message ?? ""} />
           ) : stopped ? (
-            <div className="rounded-2xl bg-fg/10 px-5 py-4">
-              <p className="font-semibold">{message}</p>
-              {givenReason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{givenReason}</span></p> : null}
-            </div>
+            <StoppedProgress failedAt={stopStep(kind)} labels={stopStep(kind) === 1 ? [b.stepRequested, stoppedLabel, b.stepPickedUp, b.stepCompleted] : [b.stepRequested, b.stepConfirmed, stoppedLabel, b.stepCompleted]} sentence={stoppedSentence} reason={givenReason ? { label: b.cancelReason, text: givenReason } : null} />
           ) : (
             <BookingProgress status={status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
           )}

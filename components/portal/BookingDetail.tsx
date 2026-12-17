@@ -9,12 +9,12 @@ import { formatPrice } from "@/lib/i18n";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { BookingProgress, Initial, Loading, StarPicker, Stars } from "./dash-ui";
+import { BookingProgress, Initial, Loading, StarPicker, Stars, StoppedProgress } from "./dash-ui";
 import { BookingCover, PaymentCard } from "./BookingCards";
 import { ProfileRow, StrikeMeter } from "./ProfileParts";
-import { expireOverdue, isOverdue, shownStatus, startOfToday } from "@/lib/booking-state";
-import { cancelReasonLabel } from "@/lib/cancel-reasons";
-import { ErrorNote, PrimaryButton } from "./ui";
+import { expireOverdue, isOverdue, shownStatus, startOfToday, stopKind, stopStep } from "@/lib/booking-state";
+import { AGENCY_CANCEL_REASONS, cancelReasonLabel } from "@/lib/cancel-reasons";
+import { ErrorNote, GhostButton, PrimaryButton } from "./ui";
 
 type Customer = { name: string | null; phone: string | null; strike_count: number | null; avatar_url: string | null };
 type Extra = { cancelled_by: string | null; cancellation_reason: string | null };
@@ -40,6 +40,7 @@ export default function BookingDetail() {
   const [rating, setRating] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -100,7 +101,7 @@ export default function BookingDetail() {
         ? [
             { key: "active", label: b.markActive, run: setStatus("active"), locked: notYet },
             { key: "noshow", label: b.noShow, run: setStatus("no_show"), confirm: b.confirmNoShow, danger: true, locked: notYet },
-            { key: "cancel", label: b.cancel, run: cancel("agency_cancelled"), confirm: b.confirmCancel, warning: [b.cancelWarning, soon].filter(Boolean).join(" "), danger: true },
+            { key: "cancel", label: b.cancel, run: cancel(cancelReason ?? "agency_cancelled"), confirm: b.confirmCancel, warning: [b.cancelWarning, soon].filter(Boolean).join(" "), danger: true },
           ]
         : booking.status === "active"
           ? [{ key: "complete", label: b.complete, run: setStatus("completed") }]
@@ -138,7 +139,10 @@ export default function BookingDetail() {
   const strikes = customer?.strike_count ?? 0;
   const status = shownStatus(booking.status, booking.date_from, today);
   const photo = booking.car?.images?.[0];
-  const reason = booking.status === "cancelled" && extra.cancelled_by === "customer" ? cancelReasonLabel(extra.cancellation_reason, t.me.reasons) : null;
+  const reason = booking.status === "cancelled" ? cancelReasonLabel(extra.cancellation_reason, t.me.reasons, b.agencyReasons) : null;
+  const kind = stopKind(status, extra.cancelled_by, extra.cancellation_reason);
+  const stoppedLabel = { expired: b.expired, declined: b.stepDeclined, agency: b.stepCancelled, customer: b.stepCancelled }[kind];
+  const stoppedSentence = { expired: b.sayExpired, declined: b.sayDeclined, agency: b.cancelledByAgency, customer: b.cancelledByCustomer }[kind];
   const stopped = booking.status === "cancelled" || booking.status === "no_show" || status === "expired";
   const duration = booking.total_days === 1 ? t.common.day : t.common.days.replace("{n}", String(booking.total_days));
   const say = { pending: b.sayPending, confirmed: b.sayConfirmed, active: b.sayActive, completed: b.sayCompleted, cancelled: b.sayCancelled, no_show: b.sayNoShow, expired: b.sayExpired }[status] ?? "";
@@ -187,29 +191,39 @@ export default function BookingDetail() {
           <section className={section}>
             <h2 className="mb-5 text-xs font-bold uppercase tracking-wider text-fg/60">{b.progress}</h2>
             {booking.status === "no_show" ? (
-              <>
-                <BookingProgress status="confirmed" failedAt={2} labels={[b.stepRequested, b.stepConfirmed, b.noShow, b.stepCompleted]} />
-                <p className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm font-semibold leading-snug text-danger">{b.sayNoShow}</p>
-              </>
+              <StoppedProgress failedAt={2} labels={[b.stepRequested, b.stepConfirmed, b.noShow, b.stepCompleted]} sentence={b.sayNoShow} />
             ) : stopped ? (
-              <div className="rounded-2xl bg-fg/10 px-5 py-4">
-                <p className="font-semibold">
-                  {status === "expired" ? b.expired : extra.cancelled_by === "customer" ? b.cancelledByCustomer : extra.cancelled_by === "system" ? b.expired : b.cancelledByAgency}
-                </p>
-                {reason ? <p className="mt-2 text-sm"><span className="text-fg/55">{b.cancelReason}: </span><span className="font-semibold">{reason}</span></p> : null}
-              </div>
+              <StoppedProgress failedAt={stopStep(kind)} labels={stopStep(kind) === 1 ? [b.stepRequested, stoppedLabel, b.stepPickedUp, b.stepCompleted] : [b.stepRequested, b.stepConfirmed, stoppedLabel, b.stepCompleted]} sentence={stoppedSentence} reason={reason ? { label: b.cancelReason, text: reason } : null} />
             ) : (
               <BookingProgress status={booking.status} labels={[b.stepRequested, b.stepConfirmed, b.stepPickedUp, b.stepCompleted]} />
             )}
-          {actions.length > 0 || status === "expired" ? (
+          {actions.length > 0 ? (
             <div className="mt-6 border-t border-fg/10 pt-5">
               {error ? <div className="mb-3"><ErrorNote>{error}</ErrorNote></div> : null}
+              {asked?.key === "cancel" ? (
+                <div className="space-y-4">
+                  <p className="font-bold">{t.me.cancelTitle}</p>
+                  <div className="space-y-2" role="radiogroup" aria-label={t.me.cancelTitle}>
+                    {AGENCY_CANCEL_REASONS.map((value, i) => (
+                      <button key={value} type="button" role="radio" aria-checked={cancelReason === value} onClick={() => setCancelReason(value)} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start text-sm font-semibold transition-colors ${cancelReason === value ? "border-danger bg-danger/10" : "border-fg/15 hover:bg-fg/5"}`}>
+                        <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${cancelReason === value ? "border-danger" : "border-fg/30"}`}>{cancelReason === value ? <span className="h-1.5 w-1.5 rounded-full bg-danger" /> : null}</span>
+                        {b.agencyReasons[i]}
+                      </button>
+                    ))}
+                  </div>
+                  {asked.warning ? <p className="text-sm font-semibold leading-relaxed text-danger">{asked.warning}</p> : null}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <PrimaryButton type="button" loading={busy} disabled={!cancelReason} onClick={() => perform(asked)} danger className="!h-11 !text-sm">{t.me.cancelConfirm}</PrimaryButton>
+                    <GhostButton type="button" onClick={() => { setAsking(null); setCancelReason(null); }} className="!h-11 w-full !text-sm">{t.me.keepIt}</GhostButton>
+                  </div>
+                </div>
+              ) : (
               <div>
                 {asked?.warning ? <p className="mb-3 text-sm font-semibold leading-relaxed text-danger">{asked.warning}</p> : null}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
                   <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
                   <div className="min-w-0 flex-1 basis-44 py-1">
-                    <p className="font-semibold">{asked ? asked.confirm : status === "expired" ? b.expiredNote : say}</p>
+                    <p className="font-semibold">{asked ? asked.confirm : say}</p>
                     {!asked && actions.some((a) => a.locked) ? <p className="mt-0.5 text-xs leading-relaxed text-fg/55">{b.pickupActionsNote}</p> : null}
                   </div>
                   {actions.length > 0 ? (
@@ -244,6 +258,7 @@ export default function BookingDetail() {
                   ) : null}
                 </div>
               </div>
+              )}
             </div>
           ) : null}
           {/* Rating of the renter once the rental is over: a short line once it is given */}

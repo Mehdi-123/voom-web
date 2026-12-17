@@ -100,7 +100,7 @@ export default function EarningsView() {
                   const first = i === 0;
                   return (
                     <li key={`${car?.make}${car?.model}${i}`} className={`flex items-center rounded-2xl ${first ? "gap-3.5 bg-volt/[0.09] p-3" : "gap-3.5 p-2.5"}`}>
-                      <span className={`shrink-0 text-center font-display font-extrabold ${first ? "w-5 text-xl text-volt-soft" : "w-5 text-xl text-fg/40"}`}>{i + 1}</span>
+                      <span className={`shrink-0 text-center font-display font-extrabold leading-none ${first ? "w-7 text-4xl text-volt-soft sm:w-9 sm:text-5xl" : "w-6 text-2xl text-fg/40"}`}>{i + 1}</span>
                       <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-fg/10 text-fg/30 ${first ? "h-12 w-16 rounded-xl sm:h-14 sm:w-20" : "h-11 w-14 rounded-xl"}`}>
                         {car?.images?.[0] ? <Image src={car.images[0]} alt="" fill sizes="112px" className="object-cover" /> : <CarIcon className="h-5 w-5" />}
                       </span>

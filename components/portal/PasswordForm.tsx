@@ -55,9 +55,9 @@ export default function PasswordForm({ email, onDone, onCancel }: { email: strin
       </Field>
       <Field label={p.confirmPassword}><PasswordInput common={t.common} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" invalid={!!confirm && confirm !== password} /></Field>
       {error ? <ErrorNote>{error}</ErrorNote> : null}
-      <div className="flex flex-wrap gap-3">
-        <PrimaryButton type="submit" loading={busy} disabled={!current || !isStrongPassword(password) || password !== confirm} className="sm:w-auto sm:min-w-48">{p.updatePassword}</PrimaryButton>
+      <div dir="ltr" className="flex flex-wrap justify-end gap-3">
         <GhostButton type="button" onClick={onCancel} disabled={busy}>{t.common.cancel}</GhostButton>
+        <PrimaryButton type="submit" loading={busy} disabled={!current || !isStrongPassword(password) || password !== confirm} className="sm:w-auto sm:min-w-48">{p.updatePassword}</PrimaryButton>
       </div>
     </form>
   );

@@ -217,13 +217,13 @@ function PlanDay({ title, sub, tone, steps, today }: { title: string; sub?: stri
           const status = shownStatus(b.status, b.date_from, today);
           return (
             <li key={`${b.id}-${role}`} className="relative not-last:after:absolute not-last:after:bottom-0 not-last:after:end-3 not-last:after:start-[9.25rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
-              <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex items-center gap-3.5 rounded-2xl px-3 py-3 transition-colors hover:bg-fg/[0.05]">
+              <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="group flex items-center gap-3.5 rounded-2xl px-3 py-3">
                 <LaneIcon lane={lane} className="h-9 w-9" />
                 <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-fg/10 text-fg/30">
-                  {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="64px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
+                  {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="64px" className="object-cover transition-transform duration-300 group-hover:scale-110" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
+                  <span className="block truncate font-bold transition-colors group-hover:text-volt-soft">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
                   <span className="block truncate text-sm text-fg/55"><span className={`font-semibold ${lane.tone}`}>{what[role]}</span>{" · "}{[b.car ? `${b.car.make} ${b.car.model}` : "", `${shortDate(b.date_from, lang)} → ${shortDate(b.date_to, lang)}`].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1.5">

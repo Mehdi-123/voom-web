@@ -4,14 +4,15 @@ import { FormEvent, ReactNode, useState } from "react";
 import { formatPhone, isValidPhone, parsePhone, type Country } from "@/lib/phone";
 import { useDash } from "./DashContext";
 import PhoneInput from "./PhoneInput";
-import { ProfileRow, ProfileSection, SectionButton } from "./ProfileParts";
+import { ProfileSection, SectionButton } from "./ProfileParts";
+import { LockIcon, PhoneIcon } from "@/components/Icons";
 import { ErrorNote, Field, GhostButton, PrimaryButton, TextInput } from "./ui";
 
 /** The name and phone of an account: shown as plain facts, and turned into a form only when Edit is pressed. */
-export default function ProfileDetails({ title, nameLabel, name, phone, phoneRequired, onSave, children }: {
+export default function ProfileDetails({ title, nameLabel, name, phone, phoneRequired, onSave, fixed, lockedTitle }: {
   title: string; nameLabel: string; name: string; phone: string | null | undefined; phoneRequired?: boolean;
   /** Stores the new values; true when it worked. */ onSave: (name: string, phone: string) => Promise<boolean>;
-  /** Facts shown under the form that cannot be changed here. */ children?: ReactNode;
+  /** Facts that cannot be changed here, in a locked panel; `lockedTitle` says why. */ fixed?: { label: string; value: ReactNode }[]; lockedTitle?: string;
 }) {
   const { dict, lang } = useDash();
   const t = dict.dash;
@@ -54,18 +55,36 @@ export default function ProfileDetails({ title, nameLabel, name, phone, phoneReq
             <PhoneInput lang={lang} labels={{ country: t.auth.phoneCountry, search: t.auth.phoneSearch, none: t.auth.phoneNone }} country={country} onCountry={setCountry} value={number} onChange={setNumber} />
           </Field>
           {error ? <ErrorNote>{error}</ErrorNote> : null}
-          <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" loading={saving} className="sm:w-auto sm:min-w-40">{saving ? t.common.saving : t.common.save}</PrimaryButton>
+          {/* Cancel, then Save, at the right of the card in every language */}
+          <div dir="ltr" className="flex flex-wrap justify-end gap-3">
             <GhostButton type="button" onClick={() => setEditing(false)} disabled={saving}>{t.common.cancel}</GhostButton>
+            <PrimaryButton type="submit" loading={saving} className="sm:w-auto sm:min-w-40">{saving ? t.common.saving : t.common.save}</PrimaryButton>
           </div>
         </form>
       ) : (
-        <dl>
-          <ProfileRow label={nameLabel}>{name || "—"}</ProfileRow>
-          <ProfileRow label={t.profile.phone}><span dir="ltr">{phone || "—"}</span></ProfileRow>
-        </dl>
+        <div>
+          {/* The name is in the header above; the phone is what renters call */}
+          <div className="flex items-center gap-3.5 rounded-2xl bg-fg/[0.05] px-4 py-3.5">
+            <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-volt/15 text-volt-soft"><PhoneIcon className="h-[18px] w-[18px]" /></span>
+            <div className="min-w-0">
+              <p className="text-xs text-fg/55">{t.profile.phone}</p>
+              <p dir="ltr" className="font-display text-xl font-extrabold [overflow-wrap:anywhere] rtl:text-end">{phone || "—"}</p>
+            </div>
+          </div>
+          {fixed && fixed.length > 0 ? (
+            <dl className="mt-4 rounded-2xl border border-dashed border-fg/15 px-4 py-3.5">
+              <p className="mb-1 flex items-center gap-2 text-xs font-semibold text-fg/55"><LockIcon className="h-3.5 w-3.5" />{lockedTitle}</p>
+              {fixed.map((f) => (
+                <div key={f.label} className="flex items-center justify-between gap-6 border-t border-fg/10 py-2.5 first-of-type:border-t-0">
+                  <dt className="shrink-0 text-sm text-fg/55">{f.label}</dt>
+                  <dd className="min-w-0 text-end font-semibold [overflow-wrap:anywhere]">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </div>
       )}
-      {children ? <dl className="mt-4 border-t border-fg/10 pt-4">{children}</dl> : null}
     </ProfileSection>
   );
 }
+

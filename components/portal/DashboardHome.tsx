@@ -8,7 +8,7 @@ import { fill, formatPrice } from "@/lib/i18n";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
 import { useDash } from "@/components/portal/DashContext";
-import { AlertIcon, CarIcon, CheckIcon, ChevronDownIcon, CloseIcon, PlusIcon } from "@/components/Icons";
+import { AlertIcon, CarIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/Icons";
 import AdminOverview from "@/components/portal/AdminOverview";
 import CustomerHome from "@/components/portal/CustomerHome";
 import { CARD_HOVER, Initial, Loading, StatusBadge, dateLocale, shortDate, timeAgo } from "@/components/portal/dash-ui";
@@ -217,7 +217,7 @@ function AgencyOverview() {
                   <h2 className="font-display text-lg font-extrabold leading-tight">{pending.length === 1 ? o.waitingOne : fill(o.waitingCount, { n: pending.length })}</h2>
                   <p className="truncate text-sm text-fg/60">{names}</p>
                 </div>
-                <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? o.hide : o.review} title={open ? o.hide : o.review} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fg text-page transition-opacity hover:opacity-90"><ChevronDownIcon className={`h-5 w-5 transition-transform duration-300 ${open ? "rotate-180" : ""}`} /></button>
+                <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? o.hide : o.review} title={open ? o.hide : o.review} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-fg/[0.08] text-fg/70 transition-colors hover:bg-fg/15 hover:text-fg"><ChevronDownIcon className={`h-4 w-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} /></button>
               </div>
               {answerError ? <div className="px-4 pb-3 sm:px-5"><ErrorNote>{answerError}</ErrorNote></div> : null}
               {/* The requests slide open and shut; shut, they leave the tab order too */}
@@ -226,8 +226,8 @@ function AgencyOverview() {
                   <div className="border-t border-fg/10 px-3 pb-3 pt-1.5 sm:px-4">
                     <ul className="max-h-[29rem] overflow-y-auto">
                       {pending.slice(0, 6).map((b) => (
-                        <li key={b.id} className="relative flex items-center gap-3 py-3 not-last:after:absolute not-last:after:bottom-0 not-last:after:end-0 not-last:after:start-[4.75rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
-                          <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-volt-soft">
+                        <li key={b.id} className="relative flex flex-wrap items-center gap-x-3 gap-y-3 py-3 not-last:after:absolute not-last:after:bottom-0 not-last:after:end-0 not-last:after:start-[4.75rem] not-last:after:h-px not-last:after:bg-fg/[0.08] not-last:after:content-['']">
+                          <Link href={`/${lang}/dashboard/bookings/${b.id}`} className="flex min-w-0 flex-1 basis-60 items-center gap-3 hover:text-volt-soft">
                             <span className="relative flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-fg/10 text-fg/30">
                               {b.car?.images?.[0] ? <Image src={b.car.images[0]} alt="" fill sizes="64px" className="object-cover" /> : <CarIcon className="h-5 w-5" />}
                             </span>
@@ -237,8 +237,10 @@ function AgencyOverview() {
                               <span className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-warn"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" />{fill(o.sentAgo, { when: timeAgo(b.created_at, lang, stamp) })}</span>
                             </span>
                           </Link>
-                          <button type="button" onClick={() => answer(b, true)} disabled={busy === b.id} aria-label={`${t.bookings.accept}: ${b.customer?.name ?? ""}`} title={t.bookings.accept} className="on-volt flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-volt transition-colors hover:bg-volt-soft disabled:opacity-50">{busy === b.id ? <Spinner className="h-4 w-4" /> : <CheckIcon className="h-[18px] w-[18px]" />}</button>
-                          <button type="button" onClick={() => setDeclining(b.id)} disabled={busy === b.id} aria-label={`${t.bookings.decline}: ${b.customer?.name ?? ""}`} title={t.bookings.decline} className="on-volt flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e5482a] transition-colors hover:bg-[#f0563a] disabled:opacity-50"><CloseIcon className="h-[18px] w-[18px]" /></button>
+                          <div className="flex shrink-0 gap-2 max-sm:w-full">
+                            <button type="button" onClick={() => answer(b, true)} disabled={busy === b.id} aria-label={`${t.bookings.accept}: ${b.customer?.name ?? ""}`} className="on-volt flex h-9 items-center justify-center gap-1.5 rounded-full bg-volt px-4 text-sm font-bold text-white transition-colors hover:bg-volt-soft disabled:opacity-50 max-sm:flex-1">{busy === b.id ? <Spinner className="h-4 w-4" /> : <CheckIcon className="h-4 w-4" />}{t.bookings.accept}</button>
+                            <button type="button" onClick={() => setDeclining(b.id)} disabled={busy === b.id} aria-label={`${t.bookings.decline}: ${b.customer?.name ?? ""}`} className="on-volt flex h-9 items-center justify-center rounded-full bg-[#e5482a] px-4 text-sm font-bold text-white transition-colors hover:bg-[#f0563a] disabled:opacity-50 max-sm:flex-1">{t.bookings.decline}</button>
+                          </div>
                         </li>
                       ))}
                     </ul>

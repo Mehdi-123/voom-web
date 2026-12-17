@@ -166,6 +166,19 @@ export function Initial({ name, src, className = "h-12 w-12 text-xl" }: { name: 
 
 const STEPS = ["pending", "confirmed", "active", "completed"] as const;
 
+/** A booking that stopped: the steps up to the one that failed, that step crossed out in red, then a red line saying what happened and, when given, why. */
+export function StoppedProgress({ failedAt, labels, sentence, reason }: { failedAt: number; labels: [string, string, string, string]; sentence: string; reason?: { label: string; text: string } | null }) {
+  return (
+    <>
+      <BookingProgress status="confirmed" failedAt={failedAt} labels={labels} />
+      <div className="mt-5 rounded-2xl bg-danger/10 px-4 py-3 text-sm leading-snug text-danger">
+        <p className="font-semibold">{sentence}</p>
+        {reason ? <p className="mt-1"><span className="opacity-75">{reason.label}: </span><span className="font-semibold">{reason.text}</span></p> : null}
+      </div>
+    </>
+  );
+}
+
 /** Requested, confirmed, picked up, completed: how far a booking got. With `failedAt`, the steps before it are done, that step is crossed out in red, and the ones after it are left grey. */
 export function BookingProgress({ status, labels, failedAt }: { status: string; labels: [string, string, string, string]; failedAt?: number }) {
   const index = failedAt !== undefined ? failedAt - 1 : STEPS.indexOf(status as (typeof STEPS)[number]);

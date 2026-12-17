@@ -6,7 +6,8 @@ import { resizeToJpeg } from "@/lib/image";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
 import { Loading, StatusBadge } from "./dash-ui";
-import { AppOnlyNote, ProfileHero, ProfilePage, ProfileRow } from "./ProfileParts";
+import { IdIcon, PinIcon } from "@/components/Icons";
+import { AppOnlyNote, ProfileHero, ProfilePage } from "./ProfileParts";
 import ProfileDetails from "./ProfileDetails";
 import SecurityCard from "./SecurityCard";
 import { localizedCityName } from "@/lib/cities";
@@ -54,18 +55,21 @@ export default function AgencyProfile() {
 
   return (
     <ProfilePage>
-      <ProfileHero name={agency.name} image={agency.logo_url} square title={p.changeLogo} onPick={changeLogo} busy={logoBusy} error={logoError}>
-        <span>{localizedCityName(agency.city, lang)}</span>
+      <ProfileHero plain name={agency.name} image={agency.logo_url} square title={p.changeLogo} onPick={changeLogo} busy={logoBusy} error={logoError}>
+        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-fg/70"><PinIcon className="h-4 w-4" />{localizedCityName(agency.city, lang)}</span>
+        {agency.registration_number ? <span dir="ltr" title={p.registration} className="inline-flex items-center gap-1.5 rounded-full bg-fg/[0.07] px-3 py-1 text-xs font-bold text-fg/75"><IdIcon className="h-3.5 w-3.5" />{agency.registration_number}</span> : null}
         <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
       </ProfileHero>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <ProfileDetails title={p.detailsTitle} nameLabel={p.name} name={agency.name} phone={agency.phone} phoneRequired onSave={saveDetails}>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-fg/45">{p.fixedTitle}</p>
-          <ProfileRow label={p.city}>{localizedCityName(agency.city, lang)}</ProfileRow>
-          <ProfileRow label={p.address}>{agency.address ?? "—"}</ProfileRow>
-          <ProfileRow label={p.registration}>{agency.registration_number ?? "—"}</ProfileRow>
-        </ProfileDetails>
+        <ProfileDetails title={p.detailsTitle} nameLabel={p.name} name={agency.name} phone={agency.phone} phoneRequired onSave={saveDetails}
+          lockedTitle={p.fixedTitle}
+          fixed={[
+            { label: p.city, value: localizedCityName(agency.city, lang) },
+            { label: p.address, value: <span dir="auto">{agency.address ?? "—"}</span> },
+            { label: p.registration, value: agency.registration_number ?? "—" },
+          ]}
+        />
 
         <div className="space-y-6">
           <SecurityCard email={user.email ?? ""} />

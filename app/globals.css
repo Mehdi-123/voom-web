@@ -65,6 +65,8 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 .scrim { background: rgba(8, 7, 16, 0.38); backdrop-filter: blur(10px); }
 /* A coloured surface keeps white text in both themes */
 .on-volt { --color-fg: #ffffff; --color-page: #0b0a14; color: #ffffff; }
+/* A light pill sitting on a coloured surface takes the page's dark text back */
+.dash-light .on-volt .pill-light { --color-fg: #14121f; }
 
 
 body {
@@ -90,7 +92,7 @@ html[dir="ltr"] { --x: 1; }
 html[dir="rtl"] .speed-lines i { background: linear-gradient(270deg, transparent, var(--color-volt)); }
 
 /* Big bars that sweep across a section, like a car passing */
-.sweep { position: absolute; height: 10px; border-radius: 10px; background: linear-gradient(90deg, transparent, var(--color-volt)); opacity: 0; animation: sweep 5.5s var(--ease-out-expo) infinite; }
+.sweep { position: absolute; height: 12px; border-radius: 12px; filter: blur(6px); background: linear-gradient(90deg, transparent, var(--color-volt)); opacity: 0; animation: sweep 5.5s var(--ease-out-expo) infinite; }
 html[dir="rtl"] .sweep { background: linear-gradient(270deg, transparent, var(--color-volt)); animation-name: sweep-rtl; }
 @keyframes sweep { 0% { transform: translateX(-60vw); opacity: 0; } 15% { opacity: 0.9; } 60% { opacity: 0.9; } 100% { transform: translateX(120vw); opacity: 0; } }
 @keyframes sweep-rtl { 0% { transform: translateX(60vw); opacity: 0; } 15% { opacity: 0.9; } 60% { opacity: 0.9; } 100% { transform: translateX(-120vw); opacity: 0; } }

@@ -26,12 +26,12 @@ export function BookingLine({ href, photo, title, subtitle, price, lang, status,
 }) {
   const tone = { warn: "text-warn", go: "text-go", info: "text-info" }[noteTone];
   return (
-    <Link href={href} className={`flex items-center gap-4 rounded-2xl px-3 py-3 transition-colors hover:bg-fg/[0.05] ${muted ? "opacity-70 hover:opacity-100" : ""}`}>
+    <Link href={href} className={`group flex items-center gap-4 rounded-2xl px-3 py-3 ${muted ? "opacity-70 transition-opacity hover:opacity-100" : ""}`}>
       <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-fg/10 text-fg/30">
-        {photo ? <Image src={photo} alt="" fill sizes="64px" className="object-cover" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
+        {photo ? <Image src={photo} alt="" fill sizes="64px" className="object-cover transition-transform duration-300 group-hover:scale-110" /> : <span className="absolute inset-0 flex items-center justify-center"><CarIcon className="h-5 w-5" /></span>}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-bold max-sm:line-clamp-2 sm:truncate">{title}</span>
+        <span className="block font-bold transition-colors group-hover:text-volt-soft max-sm:line-clamp-2 sm:truncate">{title}</span>
         {subtitle ? <span className="block text-sm text-fg/55 max-sm:line-clamp-2 sm:truncate">{subtitle}</span> : null}
         {note ? <span className={`mt-0.5 block text-xs font-bold ${tone}`}>{note}</span> : null}
       </span>
@@ -73,7 +73,7 @@ export function BookingCover({ photo, title, subtitle, reference, status, status
           <h1 className="font-display mt-1 text-balance text-3xl font-extrabold leading-none tracking-tight sm:text-5xl">{title}</h1>
           {subtitle ? <p className="mt-2 text-white/75">{subtitle}</p> : null}
         </div>
-        <span className="flex shrink-0 rounded-full bg-night shadow-md"><StatusBadge status={status} label={statusLabel} /></span>
+        <span className="pill-light flex shrink-0 rounded-full bg-night shadow-md"><StatusBadge status={status} label={statusLabel} /></span>
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 sm:gap-5">
         <RouteStop label={labels.pickup} iso={from} lang={lang} />
