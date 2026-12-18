@@ -27,7 +27,7 @@ type Photo = { key: string; url: string; file?: File };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="glass rounded-[2rem] p-6 sm:p-8">
+    <section className="rounded-3xl border border-fg/10 bg-night p-5 sm:p-6">
       <h2 className="mb-6 text-xs font-bold uppercase tracking-wider text-fg/60">{title}</h2>
       {children}
     </section>
@@ -42,7 +42,7 @@ function StepButton({ label, onClick, disabled }: { label: "−" | "+"; onClick:
 }
 
 /** A choice shown as a card: purple when picked. `tile` is the colour behind the picture, for the cut-outs of the car drawings. */
-const choice = (on: boolean) => `text-start transition-colors ${on ? "bg-volt text-white" : "bg-fg/5 text-fg hover:bg-fg/10"}`;
+const choice = (on: boolean) => `text-start transition-colors ${on ? "bg-volt text-white" : "border border-fg/10 bg-fg/[0.04] text-fg hover:bg-fg/[0.08]"}`;
 const tileOf = (on: boolean) => ({ "--tile": on ? "var(--color-volt-soft)" : "var(--color-night)" }) as React.CSSProperties;
 
 /** Add a car, or edit one when the address has an id. Photos are shrunk in the browser, then stored publicly like the app's. */
@@ -222,9 +222,7 @@ export default function CarForm() {
             </div>
 
             {/* The price, big, with − / + like in the app */}
-            <div className="relative mt-6 flex items-center gap-3 overflow-hidden rounded-3xl bg-[#13121f] p-4 text-white sm:p-5">
-              <span aria-hidden className="pointer-events-none absolute -end-12 -top-20 h-48 w-48 rounded-full border-[6px] border-volt/35" />
-              <span aria-hidden className="pointer-events-none absolute -end-28 -top-36 h-80 w-80 rounded-full border-[5px] border-volt/20" />
+            <div className="hero-night relative isolate mt-6 flex items-center gap-3 overflow-hidden rounded-3xl p-4 text-white sm:p-5">
               <StepButton label="−" disabled={priceNumber <= 0} onClick={() => setPrice(String(Math.max(priceNumber - PRICE_STEP, 0)))} />
               <div className="relative min-w-0 flex-1 text-center">
                 <label htmlFor="car-price" className="block text-[10px] font-bold uppercase tracking-[0.11em] text-white/45">{f.price}</label>
@@ -236,7 +234,7 @@ export default function CarForm() {
                     onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, "").slice(0, 6))}
                     placeholder="0"
                     style={{ width: `${Math.max(price.length, 1) + 0.3}ch` }}
-                    className="font-display max-w-full bg-transparent text-center text-5xl font-extrabold leading-tight text-volt outline-none placeholder:text-white/25"
+                    className="font-display max-w-full bg-transparent text-center text-5xl font-extrabold leading-tight text-white outline-none placeholder:text-white/25"
                   />
                   <span className="pb-3 text-sm font-semibold text-white/50">MAD</span>
                 </div>
@@ -266,7 +264,7 @@ export default function CarForm() {
               <div className="grid gap-8 lg:grid-cols-2">
                 <div>
                   <p className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/60">{f.seats}</p>
-                  <div className="flex items-center gap-3 rounded-3xl bg-fg/5 p-3">
+                  <div className="flex items-center gap-3 rounded-3xl border border-fg/10 bg-fg/[0.04] p-3">
                     <StepButton label="−" disabled={seatIndex <= 0} onClick={() => setSeats(SEATS[seatIndex - 1])} />
                     <div className="flex-1 text-center">
                       <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{seats}</p>
@@ -311,7 +309,7 @@ export default function CarForm() {
 
               <div>
                 <p className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/60">{f.minRental}</p>
-                <div className="flex items-center gap-3 rounded-3xl bg-fg/5 p-3 sm:max-w-sm">
+                <div className="flex items-center gap-3 rounded-3xl border border-fg/10 bg-fg/[0.04] p-3 sm:max-w-sm">
                   <StepButton label="−" disabled={minDays <= 1} onClick={() => setMinDays((n) => n - 1)} />
                   <div className="flex-1 text-center">
                     <p className="font-display text-4xl font-extrabold leading-none tabular-nums">{minDays}</p>
@@ -354,21 +352,21 @@ export default function CarForm() {
         <aside className="space-y-5 lg:sticky lg:top-8 lg:self-start">
           <div className="hidden lg:block">
             <p className="mb-3 text-xs font-bold uppercase tracking-wider text-fg/60">{f.previewTitle}</p>
-            <div className="overflow-hidden rounded-[2rem] bg-white text-ink shadow-xl shadow-black/10">
-              <div className="relative aspect-[4/3] bg-paper">
+            <div className="overflow-hidden rounded-3xl border border-fg/10 bg-night">
+              <div className="relative aspect-[4/3] bg-fg/[0.05]">
                 {photos[0] ? (
                   photos[0].file
                     /* eslint-disable-next-line @next/next/no-img-element */
                     ? <img src={photos[0].url} alt="" className="h-full w-full object-cover" />
                     : <Image src={photos[0].url} alt="" fill sizes="22rem" className="object-cover" />
-                ) : <span className="absolute inset-0 flex items-center justify-center text-sm text-muted">{dict.car.noPhoto}</span>}
+                ) : <span className="absolute inset-0 flex items-center justify-center text-sm text-fg/55">{dict.car.noPhoto}</span>}
                 <span className="absolute start-4 top-4 rounded-full bg-ink/80 px-3 py-1 text-xs font-semibold text-white">{labels.category[category as keyof typeof labels.category]}</span>
               </div>
               <div className="space-y-2 p-5">
-                <h3 className={`font-display text-2xl font-extrabold leading-tight tracking-tight ${title ? "" : "text-ink/30"}`}>{title || f.namePending}</h3>
-                <p className="text-sm text-muted">{year} · {localizedCityName(agency.city, lang)}</p>
-                <p className="text-sm text-muted">{[labels.transmission[transmission as keyof typeof labels.transmission], labels.fuel[fuel as keyof typeof labels.fuel], `${seats} ${dict.car.seats.toLowerCase()}`].join(" · ")}</p>
-                <p className="pt-1"><span className="font-display text-2xl font-extrabold text-volt-mid">{priceNumber > 0 ? formatPrice(priceNumber, lang) : "—"}</span> <span className="text-sm text-muted">{dict.car.perDay}</span></p>
+                <h3 className={`font-display text-2xl font-extrabold leading-tight tracking-tight ${title ? "" : "text-fg/30"}`}>{title || f.namePending}</h3>
+                <p className="text-sm text-fg/60">{year} · {localizedCityName(agency.city, lang)}</p>
+                <p className="text-sm text-fg/60">{[labels.transmission[transmission as keyof typeof labels.transmission], labels.fuel[fuel as keyof typeof labels.fuel], `${seats} ${dict.car.seats.toLowerCase()}`].join(" · ")}</p>
+                <p className="pt-1"><span className="font-display text-2xl font-extrabold text-volt-soft">{priceNumber > 0 ? formatPrice(priceNumber, lang) : "—"}</span> <span className="text-sm text-fg/60">{dict.car.perDay}</span></p>
               </div>
             </div>
           </div>

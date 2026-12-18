@@ -1,14 +1,14 @@
 "use client";
 
 import { ReactNode, useEffect, useState } from "react";
-import { AlertIcon, CheckIcon, CloseIcon, ShieldIcon } from "@/components/Icons";
+import { AlertIcon, CheckIcon, CloseIcon } from "@/components/Icons";
 import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { useDash } from "./DashContext";
-import { Initial, Loading, Stars, shortDate } from "./dash-ui";
-import { ProfileHero, ProfilePage, StrikeMeter } from "./ProfileParts";
+import { Initial, Loading, StandingShield, Stars, shortDate } from "./dash-ui";
+import { ProfilePage, StrikeMeter } from "./ProfileParts";
 
-type Review = { rating: number; comment: string | null; created_at: string; agency_name: string | null; agency_city: string | null; is_mine: boolean };
+type Review = { rating: number; comment: string | null; created_at: string; agency_name: string | null; agency_city: string | null; agency_logo?: string | null; is_mine: boolean };
 type Profile = { name: string | null; avatar_url: string | null; member_since: string | null; strike_count: number; completed_rentals: number; no_shows: number; review_count: number; rating: number; reviews: Review[] };
 
 /** What agencies know about a customer who booked with them: reliability numbers and the reviews other agencies left. */
@@ -28,12 +28,12 @@ export default function CustomerProfile() {
 
   // One line that tells an agency what to expect from this renter
   const verdict = data.strike_count >= 2
-    ? { title: t.verdictRisk, text: t.verdictRiskText, tone: "bg-danger/10 text-danger", icon: <AlertIcon className="h-5 w-5" /> }
+    ? { title: t.verdictRisk, text: t.verdictRiskText, tone: "bg-danger/10 text-danger", mark: "cross" as const }
     : data.strike_count === 1 || data.no_shows > 0
-      ? { title: t.verdictWarn, text: t.verdictWarnText, tone: "bg-warn/15 text-warn", icon: <AlertIcon className="h-5 w-5" /> }
+      ? { title: t.verdictWarn, text: t.verdictWarnText, tone: "bg-warn/15 text-warn", mark: "alert" as const }
       : data.completed_rentals > 0
-        ? { title: t.verdictGood, text: t.verdictGoodText.replace("{n}", String(data.completed_rentals)), tone: "bg-go/15 text-go", icon: <ShieldIcon className="h-5 w-5" /> }
-        : { title: t.verdictNew, text: t.verdictNewText, tone: "bg-info/15 text-info", icon: <ShieldIcon className="h-5 w-5" /> };
+        ? { title: t.verdictGood, text: t.verdictGoodText.replace("{n}", String(data.completed_rentals)), tone: "bg-go/15 text-go", mark: "check" as const }
+        : { title: t.verdictNew, text: t.verdictNewText, tone: "bg-info/15 text-info", mark: "star" as const };
 
   const rows: { label: string; icon: ReactNode; tone: string; value: ReactNode }[] = [
     { label: t.completed, icon: <CheckIcon className="h-4 w-4" />, tone: "bg-go/15 text-go", value: <span className="font-display text-2xl font-extrabold tabular-nums">{data.completed_rentals}</span> },
@@ -44,15 +44,20 @@ export default function CustomerProfile() {
   return (
     <ProfilePage>
       <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-sm font-semibold text-fg/70 hover:text-fg"><span className="rtl:rotate-180">←</span> {t.back}</button>
-      <ProfileHero plain name={data.name ?? t.title} image={data.avatar_url}>
-        {data.member_since ? <span>{t.memberSince} {shortDate(data.member_since, lang)}</span> : null}
-      </ProfileHero>
+      {/* Who this is, straight on the page */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Initial name={data.name ?? t.title} src={data.avatar_url} className="h-20 w-20 text-3xl sm:h-24 sm:w-24 sm:text-4xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display line-clamp-2 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{data.name ?? t.title}</h1>
+          {data.member_since ? <p className="mt-1 text-sm text-fg/60">{t.memberSince} {shortDate(data.member_since, lang)}</p> : null}
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         {/* What to expect from this renter, then the numbers behind it */}
         <section className="rounded-3xl border border-fg/10 bg-night p-5 sm:p-6">
-          <div className={`flex items-start gap-3.5 rounded-2xl p-4 ${verdict.tone}`}>
-            <span className="mt-0.5 shrink-0">{verdict.icon}</span>
+          <div className={`flex items-center gap-4 rounded-2xl p-4 ${verdict.tone}`}>
+            <span aria-hidden className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-current/30"><StandingShield mark={verdict.mark} className="h-8 w-8" /></span>
             <div className="min-w-0">
               <p className="font-display text-lg font-extrabold leading-tight">{verdict.title}</p>
               <p className="mt-1 text-sm leading-snug text-fg/75">{verdict.text}</p>
@@ -89,7 +94,7 @@ export default function CustomerProfile() {
             <ul>
               {data.reviews.map((r, i) => (
                 <li key={i} className="flex gap-3.5 border-t border-fg/10 py-4 first:border-t-0">
-                  <Initial name={r.agency_name ?? t.title} className="h-10 w-10 text-base" />
+                  <Initial name={r.agency_name ?? t.title} src={r.agency_logo} className="h-10 w-10 text-base" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <p className="flex min-w-0 items-center gap-2 font-bold"><span className="truncate">{r.agency_name ?? t.title}</span>{r.is_mine ? <span className="shrink-0 rounded-full bg-volt/15 px-2 py-0.5 text-[11px] font-bold text-volt-soft">{t.mine}</span> : r.agency_city ? <span className="shrink-0 font-medium text-fg/50">· {r.agency_city}</span> : null}</p>

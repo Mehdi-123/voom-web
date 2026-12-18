@@ -1,0 +1,8 @@
+/** The letters shown when someone has no photo: the first letter of the first name and of the last name ("Sara Alami" gives "SA"). One word gives one letter. */
+export function initials(name: string | null | undefined): string {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  const first = Array.from(words[0])[0];
+  const last = words.length > 1 ? Array.from(words[words.length - 1])[0] : "";
+  return (first + last).toLocaleUpperCase();
+}

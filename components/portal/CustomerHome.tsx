@@ -5,10 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
-import { CarIcon, CheckIcon } from "@/components/Icons";
+import { CarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
-import { Initial, Loading, StatusBadge, dateLocale, shortDate } from "./dash-ui";
+import { Initial, Loading, StandingChip, StatusBadge, dateLocale, shortDate } from "./dash-ui";
 import IdentityCard from "./IdentityCard";
 import { BookingLine } from "./BookingCards";
 import { expireOverdue, isOverdue, shownStatus } from "@/lib/booking-state";
@@ -93,9 +93,9 @@ export default function CustomerHome() {
             <p className="text-xs font-bold uppercase tracking-wider text-fg/50">{dict.nav.account}</p>
             <h1 className="font-display mt-0.5 text-balance text-3xl font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{renter?.name ?? user?.email}</h1>
             {identity?.status === "approved" ? (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-go/15 px-3 py-1 text-xs font-bold text-go"><CheckIcon className="h-3.5 w-3.5" /> {m.idApproved}</p>
+              <div className="mt-2"><StandingChip tone="go" label={m.idApproved} /></div>
             ) : identity?.status === "pending" ? (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warn/15 px-3 py-1 text-xs font-bold text-warn"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warn" /> {m.idPendingShort}</p>
+              <div className="mt-2"><StandingChip tone="warn" label={m.idPendingShort} /></div>
             ) : null}
           </div>
         </div>
@@ -108,7 +108,7 @@ export default function CustomerHome() {
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {trip ? (
           <Link href={`/${lang}/dashboard/bookings/${trip.id}`} className="group grid overflow-hidden rounded-3xl border border-fg/10 bg-night transition-shadow duration-500 hover:shadow-lg hover:shadow-black/5 sm:grid-cols-[13.5rem_minmax(0,1fr)]">
-            <span className="relative isolate flex h-40 items-start bg-gradient-to-br from-volt-deep to-volt-mid p-3 sm:h-auto sm:min-h-52">
+            <span className="relative isolate flex h-40 items-start border-0 hero-night p-3 sm:h-auto sm:min-h-52">
               {photo ? <Image src={photo} alt="" fill sizes="(min-width: 640px) 216px, 100vw" priority className="-z-10 object-cover transition-transform duration-700 group-hover:scale-105" /> : <CarIcon className="absolute end-4 top-1/2 -z-10 h-10 w-10 -translate-y-1/2 text-white/30" />}
               <span className="flex rounded-full bg-night shadow-md sm:hidden"><StatusBadge status={trip.status} label={t.status[trip.status as keyof typeof t.status]} /></span>
             </span>
@@ -131,14 +131,20 @@ export default function CustomerHome() {
                     </span>
                   </span>
                 ))}
-                {trip.status === "active" ? null : <span className="ms-auto rounded-full bg-info/15 px-3.5 py-2 text-sm font-bold text-info">{startsIn(trip)}</span>}
+                {trip.status === "active" ? null : (
+                  <span className={`ms-auto inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold ${untilStart(trip) <= 0 ? "on-volt bg-volt text-white" : "border border-fg/15 bg-fg/[0.05] text-fg"}`}>
+                    {untilStart(trip) <= 0
+                      ? <span aria-hidden className="relative flex h-2 w-2"><span className="absolute inset-0 animate-ping rounded-full bg-white/70 motion-reduce:hidden" /><span className="relative h-2 w-2 rounded-full bg-white" /></span>
+                      : <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 text-fg/55" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
+                    {startsIn(trip)}
+                  </span>
+                )}
               </span>
             </span>
           </Link>
         ) : (
           <div className="grid overflow-hidden rounded-3xl border border-fg/10 bg-night sm:grid-cols-[13.5rem_minmax(0,1fr)]">
-            <span aria-hidden className="relative isolate flex h-32 items-center justify-center overflow-hidden bg-gradient-to-br from-volt-deep to-volt-mid sm:h-auto sm:min-h-52">
-              <span className="glow-blob absolute -end-10 -top-10 -z-10 h-44 w-44" />
+            <span aria-hidden className="relative isolate flex h-32 items-center justify-center overflow-hidden border-0 hero-night sm:h-auto sm:min-h-52">
               <CarIcon className="h-16 w-16 text-white/85" />
               <span className="absolute inset-x-6 bottom-7 border-t-2 border-dashed border-white/30" />
             </span>
@@ -153,8 +159,7 @@ export default function CustomerHome() {
           </div>
         )}
         {/* What the renter spent, in a card of its own, with the way to book again */}
-        <section className="on-volt relative isolate flex flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-gradient-to-br from-volt-deep to-volt-mid p-5 sm:p-6">
-          <span aria-hidden className="glow-blob absolute -end-16 -top-16 -z-10 h-56 w-56" />
+        <section className="on-volt relative isolate flex flex-col justify-between gap-6 overflow-hidden rounded-3xl hero-night p-5 sm:p-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-white/70">{m.statSpent}</p>
             <p className="font-display mt-2 text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere]">{formatPrice(spent, lang)}</p>
@@ -164,7 +169,10 @@ export default function CustomerHome() {
               <span key={label} className="rounded-full bg-white/15 px-3.5 py-1.5 text-sm font-semibold"><span className="font-extrabold tabular-nums">{value}</span> {label}</span>
             ))}
           </div>
-          <Link href={`/${lang}/cars`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-sm font-bold text-ink transition-transform hover:scale-[1.02]">{m.bookAnother} <span aria-hidden className="rtl:rotate-180">→</span></Link>
+          {/* With no trip planned the card above already says "see the cars": the button is only here when there is a trip */}
+          {trip ? (
+            <Link href={`/${lang}/cars`} className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-sm font-bold text-ink transition-transform hover:scale-[1.02]">{m.bookAnother} <span aria-hidden className="rtl:rotate-180">→</span></Link>
+          ) : null}
         </section>
       </div>
 

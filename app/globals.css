@@ -59,6 +59,14 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
   background: radial-gradient(70% 40% at 100% 0%, rgba(162, 89, 255, 0.14), transparent 70%), #ffffff;
   border-color: rgba(20, 18, 31, 0.08);
 }
+/* The website homepage's hero, as a card: the same glows on the dark base, in both themes */
+.hero-night {
+  background:
+    radial-gradient(70% 60% at 85% 0%, rgba(162, 89, 255, 0.45), transparent 65%),
+    radial-gradient(55% 50% at 5% 100%, rgba(90, 57, 184, 0.4), transparent 70%),
+    #0f0d1c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
 /* A soft glow without a blur filter: a filtered child is not clipped by a rounded parent, and leaves a square at the corner */
 .glow-blob { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.22), transparent); }
 /* Dim and blur the page behind a dialog */

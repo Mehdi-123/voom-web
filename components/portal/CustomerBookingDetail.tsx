@@ -188,7 +188,7 @@ export default function CustomerBookingDetail() {
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   <div className="shrink-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-fg/55">{b.rateDone}</p>
-                    <p className="mt-1.5 flex items-center gap-2 font-display text-xl font-extrabold"><Stars value={review.rating} className="h-4 w-4" />{review.rating}</p>
+                    <p className="mt-1.5"><Stars value={review.rating} className="h-5 w-5" /></p>
                   </div>
                   {review.comment ? <p className="min-w-0 flex-1 basis-60 border-s-2 border-fg/15 ps-4 text-sm italic leading-relaxed text-fg/75">{review.comment}</p> : null}
                 </div>

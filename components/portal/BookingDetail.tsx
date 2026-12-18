@@ -89,22 +89,24 @@ export default function BookingDetail() {
   const pickupIn = Math.round((new Date(booking.date_from).setHours(0, 0, 0, 0) - today) / 86_400_000);
   const soon = pickupIn <= 2 ? b.cancelSoon.replace("{when}", pickupIn <= 0 ? t.overview.today.toLowerCase() : pickupIn === 1 ? t.overview.tomorrow.toLowerCase() : t.me.inDays.replace("{n}", String(pickupIn))) : "";
   const notYet = pickupIn > 0;
+  // A rental can only be closed from its return day on
+  const notBack = new Date(booking.date_to).setHours(0, 0, 0, 0) > today;
 
   const actions: Action[] = isOverdue(booking.status, booking.date_from, today)
     ? []
     : booking.status === "pending"
       ? [
-          { key: "accept", label: b.accept, run: setStatus("confirmed") },
+          { key: "accept", label: b.accept, run: setStatus("confirmed"), confirm: b.confirmAccept },
           { key: "decline", label: b.decline, run: cancel("agency_declined"), confirm: b.confirmDecline, danger: true },
         ]
       : booking.status === "confirmed"
         ? [
-            { key: "active", label: b.markActive, run: setStatus("active"), locked: notYet },
+            { key: "active", label: b.markActive, run: setStatus("active"), confirm: b.confirmActive, locked: notYet },
             { key: "noshow", label: b.noShow, run: setStatus("no_show"), confirm: b.confirmNoShow, danger: true, locked: notYet },
             { key: "cancel", label: b.cancel, run: cancel(cancelReason ?? "agency_cancelled"), confirm: b.confirmCancel, warning: [b.cancelWarning, soon].filter(Boolean).join(" "), danger: true },
           ]
         : booking.status === "active"
-          ? [{ key: "complete", label: b.complete, run: setStatus("completed") }]
+          ? [{ key: "complete", label: b.complete, run: setStatus("completed"), confirm: b.confirmComplete, locked: notBack }]
           : [];
 
   async function perform(action: Action) {
@@ -224,7 +226,7 @@ export default function BookingDetail() {
                   <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} />
                   <div className="min-w-0 flex-1 basis-44 py-1">
                     <p className="font-semibold">{asked ? asked.confirm : say}</p>
-                    {!asked && actions.some((a) => a.locked) ? <p className="mt-0.5 text-xs leading-relaxed text-fg/55">{b.pickupActionsNote}</p> : null}
+                    {!asked && actions.some((a) => a.locked) ? <p className="mt-0.5 text-xs leading-relaxed text-fg/55">{actions.some((a) => a.key === "complete" && a.locked) ? b.completeLockedNote : b.pickupActionsNote}</p> : null}
                   </div>
                   {actions.length > 0 ? (
                     <div className="flex gap-2 max-[560px]:w-full">
@@ -268,7 +270,7 @@ export default function BookingDetail() {
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   <div className="shrink-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-fg/55">{b.rateDone}</p>
-                    <p className="mt-1.5 flex items-center gap-2 font-display text-xl font-extrabold"><Stars value={review.rating} className="h-4 w-4" />{review.rating}</p>
+                    <p className="mt-1.5"><Stars value={review.rating} className="h-5 w-5" /></p>
                   </div>
                   {review.comment ? <p className="min-w-0 flex-1 basis-60 border-s-2 border-fg/15 ps-4 text-sm italic leading-relaxed text-fg/75">{review.comment}</p> : null}
                 </div>

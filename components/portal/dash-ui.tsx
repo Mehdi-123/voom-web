@@ -1,6 +1,7 @@
 "use client";
 
 import { KeyboardEvent as ReactKeyboardEvent, ReactNode, useState } from "react";
+import { initials } from "@/lib/initials";
 import Image from "next/image";
 import { StarIcon } from "@/components/Icons";
 import { Spinner } from "./ui";
@@ -151,6 +152,29 @@ export function StarPicker({ value, onChange, label, readOnly }: { value: number
   );
 }
 
+const MARKS = { check: "M8.6 12.2l2.5 2.5 4.4-4.9", clock: "M12 8.6v3.8l2.4 1.6", cross: "M9.6 9.6l4.8 4.8M14.4 9.6l-4.8 4.8", alert: "M12 8.2v4.3M12 15.4h.01", star: "M12 8.3l1.1 2.3 2.5.3-1.8 1.8.5 2.5-2.3-1.2-2.3 1.2.5-2.5-1.8-1.8 2.5-.3z" } as const;
+
+/** A shield with what stands behind it inside: a tick, a clock, a cross, an exclamation mark or a star. It takes the text colour. */
+export function StandingShield({ mark, className = "h-6 w-6" }: { mark: keyof typeof MARKS; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
+      <path d="M12 2.5l8 3v6.3c0 4.9-3.3 8.2-8 9.7-4.7-1.5-8-4.8-8-9.7V5.5z" fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d={MARKS[mark]} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** How something stands, as a small chip with the shield: a tick (good), a clock (waiting) or a cross (refused). */
+export function StandingChip({ tone, label }: { tone: "go" | "warn" | "danger"; label: string }) {
+  const style = { go: "border-go/30 bg-go/10 text-go", warn: "border-warn/30 bg-warn/10 text-warn", danger: "border-danger/30 bg-danger/10 text-danger" }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border py-1 ps-2 pe-3 text-xs font-bold ${style}`}>
+      <StandingShield mark={tone === "go" ? "check" : tone === "warn" ? "clock" : "cross"} className="h-[18px] w-[18px]" />
+      {label}
+    </span>
+  );
+}
+
 /** A round badge: the photo when there is one, otherwise the first letter of the name. */
 export function Initial({ name, src, className = "h-12 w-12 text-xl" }: { name: string | null | undefined; src?: string | null; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -161,7 +185,9 @@ export function Initial({ name, src, className = "h-12 w-12 text-xl" }: { name: 
       </span>
     );
   }
-  return <span className={`flex shrink-0 items-center justify-center rounded-full bg-volt/20 font-display font-extrabold text-volt-soft ${className}`}>{(name ?? "?").trim().charAt(0).toUpperCase() || "?"}</span>;
+  const letters = initials(name);
+  // Two letters are set a little smaller so they sit well in the circle, whatever its size
+  return <span className={`flex shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-volt)_20%,var(--color-night))] font-display font-extrabold text-volt-soft ${className}`}><span className={letters.length > 1 ? "text-[0.82em] tracking-tight" : ""}>{letters}</span></span>;
 }
 
 const STEPS = ["pending", "confirmed", "active", "completed"] as const;

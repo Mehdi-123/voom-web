@@ -63,9 +63,9 @@ export function BookingCover({ photo, title, subtitle, reference, status, status
   from: string; to: string; duration: string; labels: { pickup: string; return: string }; lang: Locale;
 }) {
   return (
-    <section className="on-volt relative isolate flex flex-col justify-between gap-7 overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-5 shadow-xl shadow-volt/15 sm:p-7">
+    <section className="on-volt relative isolate flex flex-col justify-between gap-7 overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#140b38] to-volt-deep p-5 shadow-xl shadow-volt/10 sm:p-7">
       {photo ? <Image src={photo} alt="" fill sizes="(min-width: 1536px) 900px, 100vw" priority className="-z-20 scale-110 object-cover blur-[5px]" /> : null}
-      <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-br from-volt-deep/95 via-volt-deep/80 to-volt-mid/60" />
+      <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-br from-[#140b38]/95 via-[#140b38]/85 to-volt-deep/75" />
       <span aria-hidden className="glow-blob absolute -end-24 -top-24 -z-10 h-72 w-72" />
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">

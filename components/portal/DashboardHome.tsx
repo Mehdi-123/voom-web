@@ -11,7 +11,7 @@ import { useDash } from "@/components/portal/DashContext";
 import { AlertIcon, CarIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/Icons";
 import AdminOverview from "@/components/portal/AdminOverview";
 import CustomerHome from "@/components/portal/CustomerHome";
-import { CARD_HOVER, Initial, Loading, StatusBadge, dateLocale, shortDate, timeAgo } from "@/components/portal/dash-ui";
+import { CARD_HOVER, Initial, Loading, StandingChip, dateLocale, shortDate, timeAgo } from "@/components/portal/dash-ui";
 import { ErrorNote, GhostButton, PrimaryButton, Spinner } from "@/components/portal/ui";
 import { LANES, isDone, laneLabels } from "@/components/portal/BookingsAgenda";
 import { dayRole, dayStart, expireOverdue, isOverdue } from "@/lib/booking-state";
@@ -42,6 +42,7 @@ function AgencyOverview() {
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -60,6 +61,7 @@ function AgencyOverview() {
       : await sb.rpc("cancel_booking", { p_booking_id: b.id, p_reason: "agency_declined" });
     setBusy(null);
     setDeclining(null);
+    setAccepting(null);
     if (error) { setAnswerError(`${t.bookings.actionFailed} ${error.message}`); return; }
     await load();
   }
@@ -75,16 +77,17 @@ function AgencyOverview() {
 
   // Escape closes the dialog
   useEffect(() => {
-    if (!declining) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDeclining(null); };
+    if (!declining && !accepting) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setDeclining(null); setAccepting(null); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [declining]);
+  }, [declining, accepting]);
 
   if (!agency || !bookings) return <Loading />;
 
   const now = new Date(today);
   const declined = bookings.find((b) => b.id === declining) ?? null;
+  const accepted = bookings.find((b) => b.id === accepting) ?? null;
   // A request past its pickup day can no longer be answered
   // Oldest first, so the one that waited longest is answered first
   const pending = bookings.filter((b) => b.status === "pending" && !isOverdue(b.status, b.date_from, today)).sort((x, y) => new Date(x.created_at).getTime() - new Date(y.created_at).getTime());
@@ -98,6 +101,9 @@ function AgencyOverview() {
   const key = (d: Date) => d.getFullYear() * 12 + d.getMonth();
   const monthSum = (k: number) => completed.filter((b) => key(new Date(b.created_at)) === k).reduce((sum, b) => sum + b.total_price, 0);
   const diff = month - monthSum(key(now) - 1);
+  // The last six months, oldest first
+  const monthly = Array.from({ length: 6 }, (_, i) => monthSum(key(now) - (5 - i)));
+  const monthlyMax = Math.max(...monthly, 1);
 
   // Today at a glance: what waits for an answer, what still goes out, what still comes back, and the cars away right now
   const todays = bookings.flatMap((b) => { const role = dayRole(b.status, b.date_from, b.date_to, today, today); return role ? [{ b, role }] : []; });
@@ -134,7 +140,6 @@ function AgencyOverview() {
     ...bookings.filter((b) => b.status === "confirmed" && dayStart(b.date_from) > today).map((b) => ({ b, role: "pickup" as const, at: b.date_from })),
     ...bookings.filter((b) => b.status === "active" && dayStart(b.date_to) > today).map((b) => ({ b, role: "return" as const, at: b.date_to })),
   ].sort((x, y) => dayStart(x.at) - dayStart(y.at)).slice(0, 6);
-  const cover = fleet?.photos[0];
 
   return (
     <>
@@ -149,7 +154,7 @@ function AgencyOverview() {
             <h1 className="font-display mt-0.5 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{agency.name}</h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg/60">
               <span>{localizedCityName(agency.city, lang)}</span>
-              <StatusBadge status={agency.approval_status} label={t.status[agency.approval_status]} />
+              <StandingChip tone={agency.approval_status === "approved" ? "go" : agency.approval_status === "pending" ? "warn" : "danger"} label={agency.approval_status === "approved" ? o.verifiedAgency : agency.approval_status === "pending" ? o.inReview : t.status[agency.approval_status]} />
             </p>
           </div>
         </div>
@@ -157,10 +162,7 @@ function AgencyOverview() {
       </header>
 
       {/* The day in four big numbers */}
-      <section className="on-volt relative isolate mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-volt-deep to-volt-mid p-4 shadow-xl shadow-volt/15 sm:p-5">
-        {cover ? <Image src={cover} alt="" fill sizes="1400px" priority className="-z-20 scale-110 object-cover blur-[5px]" /> : null}
-        <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-br from-volt-deep/95 via-volt-deep/85 to-volt-mid/75" />
-        <span aria-hidden className="glow-blob absolute -end-24 -top-24 -z-10 h-96 w-96" />
+      <section className="hero-night on-volt relative isolate mb-8 overflow-hidden rounded-[2rem] p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1">
           <div>
             <h2 className="font-display text-2xl font-extrabold leading-tight sm:text-3xl">{greeting}</h2>
@@ -175,7 +177,7 @@ function AgencyOverview() {
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {tiles.map((tile) => (
-            <Link key={tile.label} href={`/${lang}/dashboard/bookings?status=${tile.status}`} className="rounded-2xl bg-white/10 p-4 backdrop-blur-md transition-transform hover:-translate-y-0.5 hover:bg-white/15">
+            <Link key={tile.label} href={`/${lang}/dashboard/bookings?status=${tile.status}`} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 transition-colors hover:bg-white/[0.1]">
               <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><span aria-hidden className={`h-2 w-2 rounded-full ${tile.dot}`} />{tile.label}</p>
               <p className={`font-display mt-2 text-4xl font-extrabold leading-none tracking-tight tabular-nums sm:text-5xl ${tile.value === 0 ? "opacity-40" : ""}`}>{tile.value}</p>
               <p className="mt-1.5 text-xs text-white/70">{tile.note}</p>
@@ -238,7 +240,7 @@ function AgencyOverview() {
                             </span>
                           </Link>
                           <div className="flex shrink-0 gap-2 max-sm:w-full">
-                            <button type="button" onClick={() => answer(b, true)} disabled={busy === b.id} aria-label={`${t.bookings.accept}: ${b.customer?.name ?? ""}`} className="on-volt flex h-9 items-center justify-center gap-1.5 rounded-full bg-volt px-4 text-sm font-bold text-white transition-colors hover:bg-volt-soft disabled:opacity-50 max-sm:flex-1">{busy === b.id ? <Spinner className="h-4 w-4" /> : <CheckIcon className="h-4 w-4" />}{t.bookings.accept}</button>
+                            <button type="button" onClick={() => setAccepting(b.id)} disabled={busy === b.id} aria-label={`${t.bookings.accept}: ${b.customer?.name ?? ""}`} className="on-volt flex h-9 items-center justify-center gap-1.5 rounded-full bg-volt px-4 text-sm font-bold text-white transition-colors hover:bg-volt-soft disabled:opacity-50 max-sm:flex-1">{busy === b.id ? <Spinner className="h-4 w-4" /> : <CheckIcon className="h-4 w-4" />}{t.bookings.accept}</button>
                             <button type="button" onClick={() => setDeclining(b.id)} disabled={busy === b.id} aria-label={`${t.bookings.decline}: ${b.customer?.name ?? ""}`} className="on-volt flex h-9 items-center justify-center rounded-full bg-[#e5482a] px-4 text-sm font-bold text-white transition-colors hover:bg-[#f0563a] disabled:opacity-50 max-sm:flex-1">{t.bookings.decline}</button>
                           </div>
                         </li>
@@ -282,10 +284,24 @@ function AgencyOverview() {
         </div>
 
         {/* The money and the fleet */}
-        <aside className="space-y-6">
-          {/* What comes next, soonest first */}
-          <section className="rounded-3xl border border-fg/10 bg-night p-5 sm:p-6">
-            <div className="mb-3 flex items-center justify-between gap-3">
+        <aside className="space-y-6 lg:sticky lg:top-6">
+          {/* The month: the amount, the last six months as bars, this one in purple */}
+          <Link href={`/${lang}/dashboard/earnings`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{o.month}</h2>
+              <span aria-hidden className="text-fg/40 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
+            </div>
+            <p className="font-display mt-3 whitespace-nowrap text-3xl font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
+            {diff === 0 ? null : <p className={`mt-2.5 text-sm font-semibold ${diff > 0 ? "text-go" : "text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
+            <div aria-hidden className="mt-5 flex h-14 items-end gap-1.5">
+              {monthly.map((v, i) => <span key={i} className={`flex-1 rounded-md ${i === monthly.length - 1 ? "bg-volt" : "bg-fg/10"}`} style={{ height: `${Math.max(8, (v / monthlyMax) * 100)}%` }} />)}
+            </div>
+          </Link>
+
+
+          {/* What comes next, soonest first, under the month */}
+          <section className="rounded-3xl border border-fg/10 bg-night p-5">
+            <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-extrabold">{o.upcomingTitle}</h2>
               <Link href={`/${lang}/dashboard/bookings`} className="shrink-0 whitespace-nowrap text-sm font-semibold text-volt-soft hover:underline">{t.common.seeAll}</Link>
             </div>
@@ -293,16 +309,16 @@ function AgencyOverview() {
               <p className="py-4 text-center text-sm text-fg/55">{o.noUpcoming}</p>
             ) : (
               <ul>
-                {next.map(({ b, role, at }, i) => {
+                {next.slice(0, 5).map(({ b, role, at }, i) => {
                   const lane = LANES.find((l) => l.role === role)!;
                   const newDay = i === 0 || dayStart(next[i - 1].at) !== dayStart(at);
                   const date = new Date(at);
                   return (
                     <li key={`${b.id}-${role}`}>
-                      <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`flex items-center gap-4 py-2.5 transition-colors hover:text-volt-soft ${newDay && i > 0 ? "mt-2 border-t border-fg/10 pt-4" : ""}`}>
-                        <span className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl ${newDay ? "bg-fg/[0.06]" : "invisible"}`}>
+                      <Link href={`/${lang}/dashboard/bookings/${b.id}`} className={`flex items-center gap-3.5 py-2 transition-colors hover:text-volt-soft ${newDay && i > 0 ? "mt-1.5 border-t border-fg/10 pt-3.5" : ""}`}>
+                        <span className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl ${newDay ? "bg-fg/[0.06]" : "invisible"}`}>
                           <span className="text-[10px] font-bold uppercase leading-none tracking-wider text-fg/55">{date.toLocaleDateString(dateLocale(lang), { weekday: "short" })}</span>
-                          <span className="font-display mt-1 text-2xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
+                          <span className="font-display mt-0.5 text-xl font-extrabold leading-none tabular-nums">{date.getDate()}</span>
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-semibold">{b.customer?.name ?? t.bookings.unknownCustomer}</span>
@@ -316,16 +332,6 @@ function AgencyOverview() {
               </ul>
             )}
           </section>
-
-          {/* The month in one line: the details are on the Earnings page */}
-          <Link href={`/${lang}/dashboard/earnings`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-bold">{o.month}</h2>
-              <span aria-hidden className="text-fg/40 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
-            </div>
-            <p className="font-display mt-3 whitespace-nowrap text-3xl font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
-            {diff === 0 ? null : <p className={`mt-2.5 text-sm font-semibold ${diff > 0 ? "text-go" : "text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
-          </Link>
 
           <Link href={`/${lang}/dashboard/fleet`} className={`group block rounded-3xl border border-fg/10 bg-night p-5 ${CARD_HOVER}`}>
             <div className="flex items-center justify-between gap-3">
@@ -347,6 +353,20 @@ function AgencyOverview() {
           </Link>
         </aside>
       </div>
+      {accepted ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="accept-title" className="scrim menu-in fixed inset-0 z-[60] flex items-center justify-center px-5" onClick={() => setAccepting(null)}>
+          <div className="w-full max-w-sm rounded-[2rem] border border-fg/10 bg-night p-8 text-center text-fg shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-go/15 text-go"><CheckIcon className="h-7 w-7" /></span>
+            <h2 id="accept-title" className="font-display mt-5 text-2xl font-extrabold">{t.bookings.confirmAccept}</h2>
+            <p className="mt-2 font-semibold text-fg/70">{accepted.customer?.name ?? t.bookings.unknownCustomer}</p>
+            <p className="text-sm text-fg/55">{accepted.car ? `${accepted.car.make} ${accepted.car.model}` : ""} · {shortDate(accepted.date_from, lang)} → {shortDate(accepted.date_to, lang)}</p>
+            <div className="mt-7 flex flex-col gap-3">
+              <PrimaryButton type="button" loading={busy === accepted.id} onClick={() => answer(accepted, true)}>{t.bookings.accept}</PrimaryButton>
+              <GhostButton type="button" onClick={() => setAccepting(null)} className="w-full">{t.common.cancel}</GhostButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {declined ? (
         <div role="dialog" aria-modal="true" aria-labelledby="decline-title" className="scrim menu-in fixed inset-0 z-[60] flex items-center justify-center px-5" onClick={() => setDeclining(null)}>
           <div className="w-full max-w-sm rounded-[2rem] border border-fg/10 bg-night p-8 text-center text-fg shadow-2xl" onClick={(e) => e.stopPropagation()}>
