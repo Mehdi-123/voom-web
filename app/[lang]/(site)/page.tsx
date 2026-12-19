@@ -62,9 +62,9 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
   const dict = await getDictionary(lang);
   // Real screenshots of the app, in the order of the three steps
   const storyPhones = [
-    { shot: "car", alt: dict.how.steps[0].title },
-    { shot: "book-dates", alt: dict.how.steps[1].title },
-    { shot: "booking", alt: dict.phone.confirmed },
+    { shot: "car-fr", alt: dict.how.steps[0].title },
+    { shot: "book-dates-fr", alt: dict.how.steps[1].title },
+    { shot: "booking-fr", alt: dict.phone.confirmed },
   ];
 
   return (
@@ -95,7 +95,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
           </div>
 
           <Reveal variant="side" delay={300} className="relative mx-auto w-full max-w-sm lg:max-w-none">
-            <div className="float [--r:4deg]"><AppPhone shot="home" alt={dict.phone.explore} priority /></div>
+            <div className="float [--r:4deg]"><AppPhone shot="home-fr" alt={dict.phone.explore} priority /></div>
             <div className="glass float absolute start-0 top-24 hidden rounded-2xl px-4 py-3 text-sm font-bold [--r:-4deg] sm:-start-6 sm:block lg:-start-10" style={{ animationDelay: "-2s" }}>
               <span className="text-go">✓</span> {dict.phone.chipConfirmed}
             </div>
@@ -209,7 +209,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
             <div className="mt-10"><StoreBadges dict={dict} /></div>
           </Reveal>
           <Reveal variant="side" className="flex justify-center">
-            <div className="float [--r:-3deg]"><AppPhone shot="browse" alt={dict.phone.explore} /></div>
+            <div className="float [--r:-3deg]"><AppPhone shot="browse-fr" alt={dict.phone.explore} /></div>
           </Reveal>
         </div>
       </section>
