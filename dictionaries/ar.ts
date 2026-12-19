@@ -72,7 +72,6 @@ const ar: Dictionary = {
     days: "{n} أيام",
     priceOne: "{price} × يوم واحد",
     priceMany: "{price} × {n} أيام",
-    fee: "رسوم الخدمة",
     total: "المجموع",
     payOnSite: "لا يُخصم أي مبلغ هنا. تدفع بالدرهم عند استلام السيارة.",
     reply: "ترد الوكالة خلال {h} ساعة",

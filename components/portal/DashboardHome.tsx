@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
+import { netOf } from "@/lib/commission";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "@/components/portal/AuthProvider";
 import { useDash } from "@/components/portal/DashContext";
@@ -97,9 +98,9 @@ function AgencyOverview() {
   const completed = bookings.filter((b) => b.status === "completed");
   const month = completed
     .filter((b) => { const d = new Date(b.created_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); })
-    .reduce((sum, b) => sum + b.total_price, 0);
+    .reduce((sum, b) => sum + netOf(b), 0);
   const key = (d: Date) => d.getFullYear() * 12 + d.getMonth();
-  const monthSum = (k: number) => completed.filter((b) => key(new Date(b.created_at)) === k).reduce((sum, b) => sum + b.total_price, 0);
+  const monthSum = (k: number) => completed.filter((b) => key(new Date(b.created_at)) === k).reduce((sum, b) => sum + netOf(b), 0);
   const diff = month - monthSum(key(now) - 1);
   // The last six months, oldest first
   const monthly = Array.from({ length: 6 }, (_, i) => monthSum(key(now) - (5 - i)));
@@ -292,6 +293,7 @@ function AgencyOverview() {
               <span aria-hidden className="text-fg/40 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5">→</span>
             </div>
             <p className="font-display mt-3 whitespace-nowrap text-3xl font-extrabold leading-none tracking-tight">{formatPrice(month, lang)}</p>
+            <p className="mt-1 text-xs text-fg/50">{t.earnings.afterCommission}</p>
             {diff === 0 ? null : <p className={`mt-2.5 text-sm font-semibold ${diff > 0 ? "text-go" : "text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.earnings.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</p>}
             <div aria-hidden className="mt-5 flex h-14 items-end gap-1.5">
               {monthly.map((v, i) => <span key={i} className={`flex-1 rounded-md ${i === monthly.length - 1 ? "bg-volt" : "bg-fg/10"}`} style={{ height: `${Math.max(8, (v / monthlyMax) * 100)}%` }} />)}

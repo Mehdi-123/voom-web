@@ -133,7 +133,7 @@ export default function CustomerBookingDetail() {
         <PaymentCard
           title={b.payment}
           total={booking.total_price}
-          lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
+          lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days]]}
           note={b.payAtAgency}
           lang={lang}
         />

@@ -72,7 +72,6 @@ const en: Dictionary = {
     days: "{n} days",
     priceOne: "{price} × 1 day",
     priceMany: "{price} × {n} days",
-    fee: "Service fee",
     total: "Total",
     payOnSite: "Nothing is charged here. You pay in dirhams when you pick up the car.",
     reply: "The agency replies within {h}h",

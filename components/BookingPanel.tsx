@@ -15,7 +15,6 @@ import { earliestPickup } from "@/lib/booking-state";
 type Props = { carId: string; pricePerDay: number; minDays: number; lang: Locale; labels: Dictionary["book"] };
 type Who = { kind: "guest" } | { kind: "agency" } | { kind: "customer"; identity: "none" | "pending" | "approved" | "rejected"; suspended: boolean };
 
-const SERVICE_FEE = 0.05;
 const DAY = 86_400_000;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parse = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -100,8 +99,7 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
 
   const hasDates = !!from && !!to;
   const days = hasDates ? Math.max(1, Math.round((parse(to).getTime() - parse(from).getTime()) / DAY)) : 0;
-  const fee = Math.round(pricePerDay * days * SERVICE_FEE);
-  const total = pricePerDay * days + fee;
+  const total = pricePerDay * days;
   // One request per car and period: dates that touch one the renter already sent cannot be sent again
   const duplicate = hasDates && mine.some(([start, end]) => start <= to && end >= from);
 
@@ -126,7 +124,6 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
       date_to: parse(to).toISOString(),
       total_days: days,
       price_per_day: pricePerDay,
-      service_fee: fee,
       total_price: total,
       status: "pending",
     }).select("id").single();
@@ -198,7 +195,6 @@ export default function BookingPanel({ carId, pricePerDay, minDays, lang, labels
       {hasDates ? (
         <dl className="mt-5 space-y-2 border-t border-line pt-5 text-sm">
           <div className="flex justify-between gap-4"><dt className="text-muted">{days === 1 ? fill(t.priceOne, { price: price(pricePerDay) }) : fill(t.priceMany, { price: price(pricePerDay), n: days })}</dt><dd className="font-semibold tabular-nums">{price(pricePerDay * days)}</dd></div>
-          <div className="flex justify-between gap-4"><dt className="text-muted">{t.fee}</dt><dd className="font-semibold tabular-nums">{price(fee)}</dd></div>
           <div className="flex justify-between gap-4 border-t border-line pt-3 text-base"><dt className="font-bold">{t.total}</dt><dd className="font-display text-xl font-extrabold tabular-nums">{price(total)}</dd></div>
         </dl>
       ) : null}

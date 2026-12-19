@@ -89,15 +89,16 @@ export function BookingCover({ photo, title, subtitle, reference, status, status
 }
 
 /** The money: the total, how it is made up, and where it is paid. */
-export function PaymentCard({ title, total, lines, note, lang }: { title: string; total: number; lines: [string, number][]; note: string; lang: Locale }) {
+export function PaymentCard({ title, total, lines, receive, note, lang }: { title: string; total: number; lines: [string, number][]; /** What the agency is left with once the commission is taken: a label and an amount */ receive?: [string, number]; note: string; lang: Locale }) {
   return (
     <section className="flex flex-col rounded-3xl border border-fg/10 bg-night p-6">
       <h2 className="text-xs font-bold uppercase tracking-wider text-fg/60">{title}</h2>
       <p className="font-display mt-2 text-4xl font-extrabold tracking-tight">{formatPrice(total, lang)}</p>
       <dl className="mt-4 space-y-2 border-t border-fg/10 pt-4 text-sm">
         {lines.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4"><dt className="text-fg/60">{label}</dt><dd className="font-semibold tabular-nums">{formatPrice(value, lang)}</dd></div>
+          <div key={label} className="flex justify-between gap-4"><dt className="text-fg/60">{label}</dt><dd className="font-semibold tabular-nums">{value < 0 ? "− " + formatPrice(-value, lang) : formatPrice(value, lang)}</dd></div>
         ))}
+        {receive ? <div className="flex justify-between gap-4 border-t border-fg/10 pt-3 text-base"><dt className="font-bold">{receive[0]}</dt><dd className="font-display text-lg font-extrabold tabular-nums text-go">{formatPrice(receive[1], lang)}</dd></div> : null}
       </dl>
       <div className="mt-auto pt-4"><p className="rounded-2xl bg-fg/5 px-4 py-3 text-xs leading-relaxed text-fg/65">{note}</p></div>
     </section>

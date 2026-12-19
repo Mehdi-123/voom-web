@@ -5,13 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { sb } from "@/lib/supabase-browser";
 import { fill, formatPrice } from "@/lib/i18n";
+import { netOf } from "@/lib/commission";
 import { CarIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
 import { Empty, Loading, dateLocale } from "./dash-ui";
 
 type Row = {
-  id: string; car_id: string; total_price: number; created_at: string;
+  id: string; car_id: string; total_price: number; service_fee: number; created_at: string;
   car: { make: string; model: string; images: string[] | null } | null; customer: { name: string | null } | null;
 };
 type Period = "month" | "year" | "all";
@@ -37,27 +38,27 @@ export default function EarningsView() {
 
   useEffect(() => {
     if (!agency) return;
-    sb.from("bookings").select("id, car_id, total_price, created_at, car:cars!car_id(make, model, images), customer:profiles!customer_id(name)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
+    sb.from("bookings").select("id, car_id, total_price, service_fee, created_at, car:cars!car_id(make, model, images), customer:profiles!customer_id(name)").eq("agency_id", agency.id).eq("status", "completed").order("created_at", { ascending: false })
       .then(({ data }) => setRows((data ?? []) as unknown as Row[]));
   }, [agency]);
 
   if (!rows) return <Loading />;
 
   const current = monthKey(now);
-  const sumFor = (key: number) => rows.filter((r) => monthKey(new Date(r.created_at)) === key).reduce((sum, r) => sum + r.total_price, 0);
+  const sumFor = (key: number) => rows.filter((r) => monthKey(new Date(r.created_at)) === key).reduce((sum, r) => sum + netOf(r), 0);
   const thisMonth = sumFor(current);
   const diff = thisMonth - sumFor(current - 1);
 
   // Everything below follows the period chosen
   const inPeriod = rows.filter((r) => { const k = monthKey(new Date(r.created_at)); return period === "all" || (period === "month" ? k === current : k > current - 12); });
-  const total = inPeriod.reduce((sum, r) => sum + r.total_price, 0);
+  const total = inPeriod.reduce((sum, r) => sum + netOf(r), 0);
   const heading = period === "month" ? dict.dash.earnings.thisMonth : period === "year" ? t.last12 : t.periodAll;
 
   // The cars that bring in the most, and the share of each
   const byCar = new Map<string, { car: Row["car"]; sum: number; trips: number }>();
   for (const r of inPeriod) {
     const entry = byCar.get(r.car_id) ?? { car: r.car, sum: 0, trips: 0 };
-    entry.sum += r.total_price;
+    entry.sum += netOf(r);
     entry.trips += 1;
     byCar.set(r.car_id, entry);
   }
@@ -77,6 +78,7 @@ export default function EarningsView() {
       <section className={`${card} mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4`}>
         <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-wider text-fg/55">{t.title} · {heading}</p>
+          <p className="mt-1 text-xs text-fg/50">{t.afterCommission}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="font-display text-4xl font-extrabold leading-none tracking-tight [overflow-wrap:anywhere] sm:text-5xl">{formatPrice(total, lang)}</p>
             {period === "month" && diff !== 0 ? <span className={`rounded-full px-3 py-1 text-xs font-bold ${diff > 0 ? "bg-go/15 text-go" : "bg-danger/15 text-danger"}`}>{diff > 0 ? "↑" : "↓"} {fill(t.vs, { diff: `${diff > 0 ? "+" : "−"}${formatPrice(Math.abs(diff), lang)}` })}</span> : null}
@@ -167,7 +169,7 @@ export default function EarningsView() {
                         <span className="block truncate font-semibold">{r.car ? `${r.car.make} ${r.car.model}` : "—"}</span>
                         <span className="block truncate text-sm text-fg/55">{r.customer?.name ?? dict.dash.bookings.unknownCustomer}</span>
                       </span>
-                      <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(r.total_price, lang)}</span>
+                      <span className="font-display shrink-0 font-extrabold text-go">+{formatPrice(netOf(r), lang)}</span>
                     </Link>
                   </li>
                 );

@@ -5,7 +5,8 @@ import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import { useParams } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
-import { formatPrice } from "@/lib/i18n";
+import { fill, formatPrice } from "@/lib/i18n";
+import { commissionOf, commissionPercent, netOf } from "@/lib/commission";
 import { BOOKING_SELECT, BookingRow } from "@/lib/portal-types";
 import { useAuth } from "./AuthProvider";
 import { useDash } from "./DashContext";
@@ -181,7 +182,8 @@ export default function BookingDetail() {
           <PaymentCard
             title={b.payment}
             total={booking.total_price}
-            lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], [b.serviceFee, booking.service_fee]]}
+            lines={[[`${formatPrice(booking.price_per_day, lang)} × ${duration}`, booking.price_per_day * booking.total_days], ...(commissionOf(booking) > 0 ? [[fill(b.commission, { percent: commissionPercent(booking) }), -commissionOf(booking)] as [string, number]] : [])]}
+            receive={commissionOf(booking) > 0 ? [b.youReceive, netOf(booking)] : undefined}
             note={b.payAtAgency}
             lang={lang}
           />

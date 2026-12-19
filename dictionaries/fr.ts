@@ -71,7 +71,6 @@ const fr = {
     days: "{n} jours",
     priceOne: "{price} × 1 jour",
     priceMany: "{price} × {n} jours",
-    fee: "Frais de service",
     total: "Total",
     payOnSite: "Rien n'est débité ici. Vous payez en dirhams à la prise en charge.",
     reply: "L'agence répond sous {h} h",
