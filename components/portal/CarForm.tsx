@@ -3,6 +3,7 @@
 import { DragEvent, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import BackLink from "@/components/BackLink";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { resizeToJpeg } from "@/lib/image";
@@ -346,6 +347,13 @@ export default function CarForm() {
               </span>
             </button>
           </Section>
+
+          {carId ? (
+            <Section title={f.blocked.title}>
+              <p className="text-sm leading-relaxed text-fg/60">{f.blocked.hint}</p>
+              <Link href={`/${lang}/dashboard/fleet/${carId}/availability`} className="mt-4 inline-flex items-center gap-2 rounded-full bg-fg/10 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-fg/[0.16]">{f.blocked.manage}<span className="rtl:rotate-180">→</span></Link>
+            </Section>
+          ) : null}
         </div>
 
         {/* What customers will see, and the buttons: they stay in view while the form scrolls */}

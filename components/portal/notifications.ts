@@ -8,7 +8,7 @@ export type Notice = {
   booking_id: string | null;
   title: string;
   body: string;
-  data: { type?: string; agency_id?: string; user_id?: string } | null;
+  data: { type?: string; agency_id?: string; user_id?: string; invoice_id?: string } | null;
   sent_at: string;
   read_at: string | null;
 };

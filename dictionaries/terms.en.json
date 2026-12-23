@@ -32,14 +32,18 @@
     },
     {
       "title": "8. Reviews",
-      "body": "Reviews must be honest and based on a real rental. Voom may remove content that is abusive or false."
+      "body": "Reviews must be honest and based on a real rental. Renters and agencies can review each other during the 14 days after the rental. A review is shown once both sides have written theirs, or after the 14 days. You can report a review or block its author from the app. Voom may remove content that is abusive or false."
     },
     {
       "title": "9. Your data",
       "body": "We keep your profile and booking history to run the service. You can delete your account at any time from your profile. See Privacy & Security for details."
     },
     {
-      "title": "10. Changes",
+      "title": "10. Agencies and commission",
+      "body": "Agencies pay Voom a commission on each booking made through the app. It is shown on the booking and is not added to the renter's price. A booking made through Voom must stay on Voom: asking a renter to cancel so that they book directly, or moving a request outside the app to avoid the commission, is not allowed and can lead to the agency's suspension. Voom may look at cancellation patterns to protect renters and agencies."
+    },
+    {
+      "title": "11. Changes",
       "body": "We may update these terms. If the changes matter, we will tell you in the app. Continuing to use Voom means you accept the new terms."
     }
   ]

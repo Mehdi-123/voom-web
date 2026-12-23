@@ -53,22 +53,22 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const user = session.user;
-    const { data: isAdmin } = await sb.rpc("is_admin");
-    // An agency is whoever owns a row in the agencies table (the sign-up label alone can be missing on accounts created by hand)
-    const { data: agencyRow } = await sb
-      .from("agencies")
-      .select("id, name, city, phone, email, address, logo_url, registration_number, approval_status, rejection_reason")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    const agency = (agencyRow as Agency | null) ?? null;
-    const role = isAdmin === true ? "admin" : agency || user.user_metadata?.role === "agency" ? "agency" : "customer";
+    // One round trip instead of four in a row: sign-in waits for this before the dashboard shows
+    const [admin, agencyRes, profile, docs] = await Promise.all([
+      sb.rpc("is_admin"),
+      // An agency is whoever owns a row in the agencies table (the sign-up label alone can be missing on accounts created by hand)
+      sb.from("agencies")
+        .select("id, name, city, phone, email, address, logo_url, registration_number, approval_status, rejection_reason")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      sb.from("profiles").select("name, phone, avatar_url, strike_count").eq("id", user.id).maybeSingle(),
+      sb.from("customer_documents").select("status, rejection_reason").eq("user_id", user.id).maybeSingle(),
+    ]);
+    const agency = (agencyRes.data as Agency | null) ?? null;
+    const role = admin.data === true ? "admin" : agency || user.user_metadata?.role === "agency" ? "agency" : "customer";
     let renter: Renter | null = null;
     let identity: Identity | null = null;
     if (role === "customer" || role === "admin") {
-      const [profile, docs] = await Promise.all([
-        sb.from("profiles").select("name, phone, avatar_url, strike_count").eq("id", user.id).maybeSingle(),
-        role === "customer" ? sb.from("customer_documents").select("status, rejection_reason").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-      ]);
       const row = profile.data as Partial<Renter> | null;
       renter = {
         name: row?.name ?? (user.user_metadata?.name as string | undefined) ?? null,

@@ -16,7 +16,7 @@ const parse = (s: string) => { const [y, m, d] = s.split("-").map(Number); retur
  * like the calendar in the Voom app. Days before `min` cannot be picked, nor a return day closer than `minNights` to the pickup.
  * With `blocked` (booked days) it becomes a booking calendar, with the app's rules: a rental has at least two days and cannot cross a blocked day.
  */
-export default function RangeCalendar({ from, to, min, minNights = 1, lang, labels, blocked, defaultOpen = false, onChange }: { from: string; to: string; min: string; minNights?: number; lang: Locale; labels: Labels; blocked?: Set<string>; defaultOpen?: boolean; onChange: (from: string, to: string) => void }) {
+export default function RangeCalendar({ from, to, min, minNights = 1, lang, labels, blocked, countBothEnds = false, defaultOpen = false, onChange }: { from: string; to: string; min: string; minNights?: number; lang: Locale; labels: Labels; blocked?: Set<string>; /** Count the pickup day and the last day (blocking days) rather than the nights between them (renting). */ countBothEnds?: boolean; defaultOpen?: boolean; onChange: (from: string, to: string) => void }) {
   const [open, setOpen] = useState(defaultOpen);
   const [view, setView] = useState(() => { const d = from ? parse(from) : parse(min); d.setDate(1); return d; });
   const locale = LOCALE[lang];
@@ -62,7 +62,7 @@ export default function RangeCalendar({ from, to, min, minNights = 1, lang, labe
 
   const fmt = (s: string) => parse(s).toLocaleDateString(locale, { day: "numeric", month: "short" });
   // Rentals are priced per night; the catalogue counts both end days
-  const nights = from && to ? Math.round((parse(to).getTime() - parse(from).getTime()) / 86_400_000) + (blocked ? 0 : 1) : 0;
+  const nights = from && to ? Math.round((parse(to).getTime() - parse(from).getTime()) / 86_400_000) + (blocked && !countBothEnds ? 0 : 1) : 0;
   const monthLabel = view.toLocaleDateString(locale, { month: "long", year: "numeric" });
   const canGoBack = first > parse(min);
 

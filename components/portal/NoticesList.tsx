@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase-browser";
 import { fill } from "@/lib/i18n";
-import { BellIcon, BellOffIcon, CalendarIcon, CarIcon, CheckIcon, CloseIcon, ShieldIcon, StarIcon } from "@/components/Icons";
+import { BellIcon, BellOffIcon, CalendarIcon, CarIcon, CheckIcon, CloseIcon, ReceiptIcon, ShieldIcon, StarIcon } from "@/components/Icons";
 import { useDash } from "./DashContext";
 import { Initial, Loading, timeAgo } from "./dash-ui";
 import type { Notice } from "./notifications";
@@ -20,6 +20,7 @@ function iconOf(type: string | undefined, className: string) {
   if (BAD.has(type ?? "")) return <CloseIcon className={className} />;
   if (type === "completed") return <StarIcon className={className} />;
   if (type?.startsWith("review_")) return <ShieldIcon className={className} />;
+  if (type === "invoice") return <ReceiptIcon className={className} />;
   if (type === "new_request") return <CalendarIcon className={className} />;
   if (type === "picked_up") return <CarIcon className={className} />;
   return <BellIcon className={className} />;
@@ -64,6 +65,7 @@ export default function NoticesList() {
     const base = `/${lang}/dashboard`;
     if (n.data?.type === "review_agency" && n.data.agency_id) router.push(`${base}/review/agency/${n.data.agency_id}`);
     else if (n.data?.type === "review_customer" && n.data.user_id) router.push(`${base}/review/customer/${n.data.user_id}`);
+    else if (n.data?.type === "invoice" && n.data.invoice_id) router.push(`${base}/invoices/${n.data.invoice_id}`);
     else if (n.booking_id) router.push(`${base}/bookings/${n.booking_id}`);
     else if (n.data?.type?.startsWith("identity_")) router.push(`${base}/profile`);
   };

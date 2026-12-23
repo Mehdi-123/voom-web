@@ -32,14 +32,18 @@
     },
     {
       "title": "8. Avis",
-      "body": "Les avis doivent être honnêtes et fondés sur une vraie location. Voom peut supprimer les contenus abusifs ou faux."
+      "body": "Les avis doivent être honnêtes et fondés sur une vraie location. Les locataires et les agences peuvent s'évaluer pendant les 14 jours qui suivent la location. Un avis s'affiche quand les deux parties ont donné le leur, ou après les 14 jours. Vous pouvez signaler un avis ou bloquer son auteur depuis l'application. Voom peut supprimer les contenus abusifs ou faux."
     },
     {
       "title": "9. Vos données",
       "body": "Nous conservons votre profil et votre historique de réservations pour faire fonctionner le service. Vous pouvez supprimer votre compte à tout moment depuis votre profil. Voir Confidentialité et sécurité pour plus de détails."
     },
     {
-      "title": "10. Modifications",
+      "title": "10. Agences et commission",
+      "body": "Les agences versent à Voom une commission sur chaque réservation faite via l'application. Elle est indiquée sur la réservation et n'est pas ajoutée au prix payé par le locataire. Une réservation faite via Voom doit rester sur Voom : demander à un locataire d'annuler pour qu'il réserve en direct, ou sortir une demande de l'application pour éviter la commission, est interdit et peut entraîner la suspension de l'agence. Voom peut examiner les annulations pour protéger les locataires et les agences."
+    },
+    {
+      "title": "11. Modifications",
       "body": "Nous pouvons mettre à jour ces conditions. Si les changements sont importants, nous vous en informerons dans l'application. Continuer à utiliser Voom signifie que vous acceptez les nouvelles conditions."
     }
   ]

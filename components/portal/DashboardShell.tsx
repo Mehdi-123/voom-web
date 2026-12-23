@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n";
 import Image from "next/image";
 import Logo from "@/components/Logo";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import { BellIcon, CalendarIcon, CarIcon, ChevronDownIcon, CoinsIcon, GlobeIcon, GridIcon, HomeIcon, LogoutIcon, MoonIcon, ShieldIcon, SunIcon, UserIcon } from "@/components/Icons";
+import { BellIcon, CalendarIcon, CarIcon, ChevronDownIcon, CoinsIcon, GlobeIcon, GridIcon, HomeIcon, LogoutIcon, MoonIcon, ReceiptIcon, ShieldIcon, SunIcon, UserIcon } from "@/components/Icons";
 import { useAuth } from "./AuthProvider";
 import { DashProvider } from "./DashContext";
 import { Initial, Loading } from "./dash-ui";
@@ -102,6 +102,7 @@ export default function DashboardShell({ lang, dict, children }: { lang: Locale;
     ? [
         { href: base, label: dict.dash.nav.overview, icon: GridIcon, exact: true },
         { href: `${base}/review`, label: dict.dash.nav.review, icon: ShieldIcon },
+        { href: `${base}/invoices`, label: dict.dash.nav.invoices, icon: ReceiptIcon },
         { href: `${base}/notifications`, label: dict.dash.nav.notifications, icon: BellIcon },
       ]
     : [
@@ -109,6 +110,7 @@ export default function DashboardShell({ lang, dict, children }: { lang: Locale;
         { href: `${base}/bookings`, label: dict.dash.nav.bookings, icon: CalendarIcon },
         { href: `${base}/fleet`, label: dict.dash.nav.fleet, icon: CarIcon },
         { href: `${base}/earnings`, label: dict.dash.nav.earnings, icon: CoinsIcon },
+        { href: `${base}/invoices`, label: dict.dash.nav.invoices, icon: ReceiptIcon },
         { href: `${base}/notifications`, label: dict.dash.nav.notifications, icon: BellIcon },
       ];
   // The phone bar has room for five: the inbox lives in the bell there

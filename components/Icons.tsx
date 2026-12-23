@@ -66,6 +66,18 @@ export const ChevronsLeftIcon = ({ className = "" }: { className?: string }) => 
 export const CoinsIcon = ({ className = "" }: { className?: string }) => (
   <svg {...base} className={className} aria-hidden><circle cx="9" cy="9" r="6" /><path d="M15 6.3A6 6 0 0121 12a6 6 0 01-8 5.6M9 6.5v5M7 8.5h3" /></svg>
 );
+export const ReceiptIcon = ({ className = "" }: { className?: string }) => (
+  <svg {...base} className={className} aria-hidden><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" /><path d="M9 8h6M9 12h6" /></svg>
+);
+export const DownloadIcon = ({ className = "" }: { className?: string }) => (
+  <svg {...base} className={className} aria-hidden><path d="M12 3v12M7 11l5 5 5-5" /><path d="M5 20h14" /></svg>
+);
+export const CopyIcon = ({ className = "" }: { className?: string }) => (
+  <svg {...base} className={className} aria-hidden><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5 15V6a2 2 0 012-2h9" /></svg>
+);
+export const UndoIcon = ({ className = "" }: { className?: string }) => (
+  <svg {...base} className={className} aria-hidden><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+);
 const STAR = "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z";
 
 /** A star: empty, filled, or filled on its first half only (mirrored in right-to-left languages, where stars run the other way). */

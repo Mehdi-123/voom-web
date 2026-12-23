@@ -6,5 +6,9 @@ import { Loading } from "@/components/portal/dash-ui";
 export const instant = false;
 
 export default function Page() {
-  return <Suspense fallback={<Loading />}><CarForm /></Suspense>;
+  return (
+    <Suspense fallback={<Loading />}>
+      <CarForm />
+    </Suspense>
+  );
 }
