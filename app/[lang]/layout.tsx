@@ -3,7 +3,7 @@ import { Inter, Cairo, Bricolage_Grotesque, Righteous } from "next/font/google";
 import { notFound } from "next/navigation";
 import "../globals.css";
 import { LOCALES, directionOf, getDictionary, hasLocale } from "@/lib/i18n";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_ALT_NAME, SITE_NAME, SITE_URL, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/site";
 import { alternatesFor } from "@/lib/seo";
 import JsonLd from "@/components/JsonLd";
 import ScrollProgress from "@/components/ScrollProgress";
@@ -25,11 +25,13 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
   const dict = await getDictionary(lang);
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: dict.meta.siteTitle, template: `%s | ${SITE_NAME}` },
+    title: { default: dict.meta.siteTitle, template: `%s | ${SITE_ALT_NAME}` },
     description: dict.meta.siteDescription,
     alternates: alternatesFor("", lang),
     openGraph: { siteName: SITE_NAME, type: "website", locale: lang, title: dict.meta.siteTitle, description: dict.meta.siteDescription },
     twitter: { card: "summary_large_image" },
+    // Proves to Google Search Console that this site belongs to us
+    verification: { google: "TjBg0kbr5p6-QRT-0qQv9-G-PdCvdkCbHTTje0Cmqmc" },
   };
 }
 
@@ -46,8 +48,12 @@ export default async function RootLayout({ children, params }: Props) {
             "@context": "https://schema.org",
             "@type": "Organization",
             name: SITE_NAME,
+            alternateName: SITE_ALT_NAME,
             url: SITE_URL,
             logo: `${SITE_URL}/logo-black.svg`,
+            email: SUPPORT_EMAIL,
+            areaServed: { "@type": "Country", name: "Morocco" },
+            contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SUPPORT_EMAIL, telephone: SUPPORT_PHONE, availableLanguage: ["fr", "ar", "en"] },
           }}
         />
         {children}

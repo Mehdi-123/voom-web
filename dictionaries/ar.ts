@@ -3,8 +3,8 @@ import dash from "./dash.ar";
 
 const ar: Dictionary = {
   meta: {
-    siteTitle: "Voom، كراء السيارات في المغرب",
-    siteDescription: "اكترِ سيارة من وكالات موثّقة في مدن المغرب. اختر سيارتك، احجز في دقائق وادفع في عين المكان بالدرهم.",
+    siteTitle: "Voom Rental، كراء السيارات في المغرب",
+    siteDescription: "Voom Rental: اكترِ سيارة من وكالات موثّقة في مدن المغرب. اختر سيارتك، احجز في دقائق وادفع في عين المكان بالدرهم.",
   },
   nav: { cars: "السيارات", cities: "المدن", agencies: "الوكالات", download: "حمّل التطبيق", language: "اللغة", menu: "القائمة", account: "مساحتي", top: "العودة للأعلى" },
   hero: {

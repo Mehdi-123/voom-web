@@ -3,8 +3,8 @@ import dash from "./dash.en";
 
 const en: Dictionary = {
   meta: {
-    siteTitle: "Voom, car rental in Morocco",
-    siteDescription: "Rent a car from verified agencies in cities across Morocco. Pick a car, book in minutes and pay on site, in dirhams.",
+    siteTitle: "Voom Rental, car rental in Morocco",
+    siteDescription: "Voom Rental: rent a car from verified agencies in cities across Morocco. Pick a car, book in minutes and pay on site, in dirhams.",
   },
   nav: { cars: "Cars", cities: "Cities", agencies: "Agencies", download: "Get the app", language: "Language", menu: "Menu", account: "My space", top: "Back to top" },
   hero: {

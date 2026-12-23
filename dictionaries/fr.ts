@@ -2,8 +2,8 @@ import dash from "./dash.fr";
 
 const fr = {
   meta: {
-    siteTitle: "Voom, location de voiture au Maroc",
-    siteDescription: "Louez une voiture auprès d'agences vérifiées dans les villes du Maroc. Choisissez, réservez en quelques minutes et payez sur place, en dirhams.",
+    siteTitle: "Voom Rental, location de voiture au Maroc",
+    siteDescription: "Voom Rental : louez une voiture auprès d'agences vérifiées dans les villes du Maroc. Choisissez, réservez en quelques minutes et payez sur place, en dirhams.",
   },
   nav: { cars: "Voitures", cities: "Villes", agencies: "Agences", download: "Télécharger l'app", language: "Langue", menu: "Menu", account: "Mon espace", top: "Haut de page" },
   hero: {

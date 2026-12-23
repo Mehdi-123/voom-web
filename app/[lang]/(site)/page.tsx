@@ -15,6 +15,8 @@ import Marquee from "@/components/Marquee";
 import AppPhone from "@/components/AppPhone";
 import StoryScroll from "@/components/StoryScroll";
 import ScrollTop from "@/components/ScrollTop";
+import JsonLd from "@/components/JsonLd";
+import { SITE_ALT_NAME, SITE_NAME, SITE_URL } from "@/lib/site";
 import { ArrowIcon } from "@/components/Icons";
 import { Banknotes, IdScan, PhoneBooking, VerifiedStamp, WhyCard } from "@/components/WhyVisuals";
 
@@ -69,6 +71,9 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
 
   return (
     <>
+      {/* Tells Google the site's name, and that people also search it as "Voom Rental" */}
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, alternateName: [SITE_ALT_NAME, "voomrental.com"], url: SITE_URL, inLanguage: lang }} />
+
       {/* ── Hero ── */}
       <section className="night grain relative isolate z-10 overflow-x-clip">
         <div aria-hidden className="parallax pointer-events-none absolute inset-0 -z-10">
